@@ -79,3 +79,8 @@ This is not yet the full canonical typed AST. Array and optional type suffixes a
 The reference core now parses homogeneous array literals, supports explicit array annotations such as `i32[]`, reads elements with `items[index]`, and mutates elements with `items[index] = value`. Static checks enforce a consistent element type and integer indices; runtime checks reject non-array indexing and out-of-range indices. Array element mutation is permitted even when the binding itself is declared with `let`: immutability currently prevents rebinding the variable, not mutation of the referenced collection.
 
 This is reference-interpreter functionality, not yet a native array ABI or production memory model. Empty array literals require an explicit annotation but currently need a follow-up inference rule to initialize them safely. Multidimensional arrays are expressible through nested array types/literals, but comprehensive nested-array tests and native lowering are still pending.
+
+
+## Struct core milestone
+
+The reference core now supports named struct declarations, typed struct initializers, field reads, and field mutation. The semantic checker verifies declared field types, rejects duplicate declarations/fields, and checks that struct initializers provide exactly the declared fields. Struct values currently use a simple reference-runtime object representation; canonical layout, memory ownership, constructors, serialization, and native backend lowering remain future work.
