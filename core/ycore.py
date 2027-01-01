@@ -31,7 +31,7 @@ class YError(Exception):
         else:
             super().__init__(message)
 
-KEYWORDS = {"let","var","fn","return","if","else","while","break","continue","true","false","null"}
+KEYWORDS = {"struct","let","var","fn","return","if","else","while","break","continue","true","false","null"}
 MULTI = ("==","!=","<=",">=","&&","||","->")
 SINGLE = set("(){}[],:;.+-*/%!<>=")
 
