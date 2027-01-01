@@ -17,19 +17,34 @@ python3 -m unittest discover -s tests -v
 - arithmetic, comparisons, boolean operators with short-circuiting
 - functions, calls, return, if/else, while, break and continue
 - homogeneous array literals, `T[]` annotations, indexed reads, and indexed element mutation (including bounds checks)\n- a built-in `print(...)`
-- a static semantic checker for inferred and explicitly declared `i32`, `i64`, `u8`, `str`, `bool`, and `void` types
+- a static semantic checker for inferred and explicitly declared `i32`, `i64`, `u8`, `str`, `bool`, and `void` types\n- an initial target-independent scalar IR (`ir.py`) for functions, calls, assignments, returns, and structured `if`/`while` control flow, with a structural verifier
 - compile-time checks for condition types, operator operands, assignment consistency, function arity, return placement, and loop-control placement
 
 ## Explicit limitations
 
-This is a reference interpreter and parser milestone, not a native compiler. Its semantic checker is an early type pass, not the final declared-type system. Explicit scalar annotations and typed function signatures are now parsed and checked. Optional types, modules, complete return-path analysis, native code generation, and a Y-written compiler are still unimplemented. Structs currently use dynamic reference-runtime objects; layout, ownership, constructors, and native ABI lowering remain open. Arrays currently use a reference-runtime list representation; fixed-width storage, ownership, allocation strategy, and native ABI lowering remain open. The production compiler must converge on this grammar and replace the interpreter backend with typed IR and native backends.
+This is a reference interpreter and parser milestone, not a native compiler. Its semantic checker is an early type pass, not the final declared-type system. Explicit scalar annotations and typed function signatures are now parsed and checked. Optional types, modules, complete return-path analysis, native code generation, and a Y-written compiler are still unimplemented. Structs currently use dynamic reference-runtime objects; layout, ownership, constructors, and native ABI lowering remain open. Arrays currently use a reference-runtime list representation; fixed-width storage, ownership, allocation strategy, and native ABI lowering remain open. The production compiler must converge on this grammar and replace the interpreter backend with complete typed IR and native backends. The current IR slice deliberately rejects arrays and structs until their storage and ABI semantics are specified.
 
 The tests are executable regression tests, not a claim of full language conformance.
 
 
 ### Diagnostics
 
-The CLI uses stable diagnostic identifiers and prints a source excerpt with a caret for lexical and syntax errors when a token location is available. Semantic errors currently have the stable identifier Y2001 but no source span; precise semantic locations are pending source-span propagation through the AST.
+The CLI uses stable diagnostic identifiers and prints a source excerpt with a caret for lexical and syntax errors when a token location is available. Semantic errors use the stable identifier Y2001 and carry AST start-token locations where available.
 
 
 AST nodes now retain their starting token, and semantic diagnostics use that token to report a source file, line, column, and caret when available. This is the first source-span layer; end positions and field-level subspans remain future work.
+
+
+### Typed IR prototype
+
+Use the initial lowering API from the core directory:
+
+```python
+from ycore import Parser, lex
+from ir import lower_to_ir
+
+tree = Parser(lex("fn square(x: i32) -> i32 { return x * x; }")).parse()
+program = lower_to_ir(tree)  # semantic checks + lowering + IR verification
+```
+
+This prototype is not yet consumed by a native backend. Its verifier currently checks structural invariants and basic type/operand shape; it does not yet perform full SSA dominance, control-flow graph, or data-flow verification.
