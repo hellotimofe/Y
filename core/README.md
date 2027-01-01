@@ -88,3 +88,8 @@ The current pass folds selected pure scalar operations and propagates constants 
 
 
 The SSA optimizer also propagates constants across basic blocks to a fixed point. A phi is replaced at its uses only when all incoming values are proven to be the same typed constant; uncertain loop-carried values remain untouched. The optimizer continues to preserve all instructions and side effects.
+
+
+### SSA copy propagation
+
+`propagate_copies(function, source)` rewrites uses of SSA values created by simple copies to the original value. Copy chains are resolved, and a phi is treated as a copy only when all incoming values resolve to one identical SSA value. Definitions and side-effecting instructions are retained; dead-code elimination is not part of this pass.
