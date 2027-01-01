@@ -99,7 +99,10 @@ class TypeChecker:
             result_type = returns[0] if returns else "null"
             self.scopes[-1][node.name] = Symbol("function", False, symbol.params, result_type)
         elif isinstance(node, ExprStmt):
-            self.expr(node.expr)
+            if isinstance(node.expr, Assign):
+                self.stmt(node.expr)
+            else:
+                self.expr(node.expr)
         elif isinstance(node, Block):
             self.block(node)
         elif isinstance(node, If):
