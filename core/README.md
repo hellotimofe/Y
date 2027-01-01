@@ -65,3 +65,23 @@ verify_cfg(cfg)
 ```
 
 CFG blocks have stable integer IDs and explicit `branch`, `jump`, `return`, or `unreachable` terminators. This is not yet SSA or a native backend.
+
+
+### Scalar SSA optimizer prototype
+
+The experimental SSA pipeline now has a conservative constant optimizer:
+
+```python
+from ycore import Parser, lex
+from ir import lower_to_ir
+from cfg import lower_to_cfg
+from ssa import convert_to_ssa
+from optimizer import optimize_ssa
+
+cfg = lower_to_cfg(lower_to_ir(Parser(lex(
+    "let x = 2 + 3; print(x);"
+)).parse())).entry
+optimized = optimize_ssa(convert_to_ssa(cfg), cfg)
+```
+
+The current pass folds selected pure scalar operations and propagates constants within a single basic block. It preserves all instructions and does not yet optimize across branches or loops. The optimizer regression suite passed in GitHub Actions run 53201839488.
