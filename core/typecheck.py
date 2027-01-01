@@ -9,7 +9,7 @@ from typing import Optional
 
 from ycore import (
     Assign, Binary, Binding, Block, Break, Call, Continue, ExprStmt, Function,
-    If, Literal, Name, Node, Return, Unary, While, YError,
+    If, Literal, Name, Node, Parameter, TypeRef, Return, Unary, While, YError,
 )
 
 @dataclass(frozen=True)
@@ -54,6 +54,18 @@ class TypeChecker:
         if not self.compatible(actual, expected):
             self.error(f"{context}: expected {expected}, got {actual}")
 
+    def type_name(self, ref: TypeRef | None) -> str:
+        if ref is None:
+            return "unknown"
+        aliases = {"i32":"int", "i64":"int", "u8":"int", "str":"string",
+                   "bool":"bool", "void":"void"}
+        base = aliases.get(ref.name, ref.name)
+        if base not in ("int", "string", "bool", "void"):
+            self.error(f"unknown declared type '{ref.name}'")
+        if ref.suffixes:
+            self.error(f"type suffixes {''.join(ref.suffixes)} are not implemented yet")
+        return base
+
     def check(self, tree: Block):
         # print is a variadic built-in; its arguments may be any supported value.
         self.define("print", Symbol("function", False, ("variadic",), "void"))
@@ -73,6 +85,10 @@ class TypeChecker:
     def stmt(self, node: Node):
         if isinstance(node, Binding):
             value_type = self.expr(node.value)
+            declared = self.type_name(node.type_ref)
+            if declared != "unknown":
+                self.require(value_type, declared, f"initializer for '{node.name}'")
+                value_type = declared
             self.define(node.name, Symbol(value_type, node.mutable))
         elif isinstance(node, Assign):
             symbol = self.lookup(node.name)
@@ -82,11 +98,13 @@ class TypeChecker:
             self.require(value_type, symbol.type_name, f"assignment to '{node.name}'")
         elif isinstance(node, Function):
             # Register before checking the body to permit direct recursion.
-            symbol = Symbol("function", False, tuple("unknown" for _ in node.params), "unknown")
+            parameter_types = tuple(self.type_name(p.type_ref) for p in node.params)
+            declared_return = self.type_name(node.return_type)
+            symbol = Symbol("function", False, parameter_types, declared_return)
             self.define(node.name, symbol)
             self.push()
-            for parameter in node.params:
-                self.define(parameter, Symbol("unknown", False))
+            for parameter, parameter_type in zip(node.params, parameter_types):
+                self.define(parameter.name, Symbol(parameter_type, False))
             self.function_returns.append([])
             try:
                 self.block(node.body, new_scope=False)
@@ -96,7 +114,13 @@ class TypeChecker:
                 self.pop()
             if returns and any(not self.compatible(t, returns[0]) for t in returns[1:]):
                 self.error(f"function '{node.name}' returns inconsistent types: {', '.join(returns)}")
-            result_type = returns[0] if returns else "null"
+            inferred_return = returns[0] if returns else "void"
+            if declared_return != "unknown":
+                for actual in returns:
+                    self.require(actual, declared_return, f"return from '{node.name}'")
+                result_type = declared_return
+            else:
+                result_type = inferred_return
             self.scopes[-1][node.name] = Symbol("function", False, symbol.params, result_type)
         elif isinstance(node, ExprStmt):
             if isinstance(node.expr, Assign):
