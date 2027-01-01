@@ -131,3 +131,64 @@ def optimize_ssa(function: SSAFunction, source) -> SSAFunction:
     result = replace(function, blocks=tuple(optimized_blocks))
     verify_ssa_function(source, result)
     return result
+
+def propagate_copies(function: SSAFunction, source) -> SSAFunction:
+    """Replace SSA name uses with equivalent values from simple copy definitions.
+
+    Copy chains are resolved to a fixed point. Phi copies are accepted only
+    when every incoming edge carries the same SSA value. Definitions and
+    instructions are retained; this pass only rewrites uses.
+    """
+    verify_ssa_function(source, function)
+    aliases: dict[SSAValue, SSAValue] = {}
+
+    def resolve(value: SSAValue) -> SSAValue:
+        seen = set()
+        while value in aliases and value not in seen:
+            seen.add(value)
+            value = aliases[value]
+        return value
+
+    changed = True
+    while changed:
+        changed = False
+        for block in function.blocks:
+            for phi in block.phis:
+                incoming = {resolve(value) for _, value in phi.incoming}
+                if len(incoming) == 1:
+                    target = next(iter(incoming))
+                    if target != phi.result and phi.result not in aliases:
+                        aliases[phi.result] = target
+                        changed = True
+            for instruction in block.instructions:
+                if (instruction.result is None or instruction.op not in {"let", "store"}
+                        or len(instruction.exprs) != 1):
+                    continue
+                expression = instruction.exprs[0]
+                if expression.op == "name" and isinstance(expression.value, SSAValue):
+                    target = resolve(expression.value)
+                    if target != instruction.result and instruction.result not in aliases:
+                        aliases[instruction.result] = target
+                        changed = True
+
+    def rewrite(expr: IRExpr) -> IRExpr:
+        if expr.op == "name" and isinstance(expr.value, SSAValue):
+            target = resolve(expr.value)
+            if target != expr.value:
+                return replace(expr, value=target)
+        return replace(expr, args=tuple(rewrite(child) for child in expr.args))
+
+    blocks = []
+    for block in function.blocks:
+        instructions = tuple(
+            replace(item, exprs=tuple(rewrite(expr) for expr in item.exprs))
+            for item in block.instructions
+        )
+        terminator = replace(
+            block.terminator,
+            operands=tuple(rewrite(expr) for expr in block.terminator.operands),
+        )
+        blocks.append(replace(block, instructions=instructions, terminator=terminator))
+    result = replace(function, blocks=tuple(blocks))
+    verify_ssa_function(source, result)
+    return result
