@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from typing import Optional
 
 from ycore import (
-    ArrayLiteral, Assign, Binary, Binding, Block, Break, Call, Continue, ExprStmt, Function, Index, IndexAssign,
+    ArrayLiteral, Assign, Binary, Binding, Block, Break, Call, Continue, ExprStmt, Field, FieldAssign, Function, Index, IndexAssign, StructDecl, StructLiteral,
     If, Literal, Name, Node, Parameter, TypeRef, Return, Unary, While, YError,
 )
 
@@ -24,6 +24,7 @@ class TypeChecker:
         self.scopes: list[dict[str, Symbol]] = [{}]
         self.loop_depth = 0
         self.function_returns: list[list[str]] = []
+        self.structs: dict[str, dict[str,str]] = {}
 
     def error(self, message: str):
         raise YError("type error: " + message)
@@ -60,7 +61,7 @@ class TypeChecker:
         aliases = {"i32":"int", "i64":"int", "u8":"int", "str":"string",
                    "bool":"bool", "void":"void"}
         base = aliases.get(ref.name, ref.name)
-        if base not in ("int", "string", "bool", "void"):
+        if base not in ("int", "string", "bool", "void") and base not in self.structs:
             self.error(f"unknown declared type '{ref.name}'")
         for suffix in ref.suffixes:
             if suffix == "[]":
@@ -93,6 +94,20 @@ class TypeChecker:
                 self.require(value_type, declared, f"initializer for '{node.name}'")
                 value_type = declared
             self.define(node.name, Symbol(value_type, node.mutable))
+        elif isinstance(node, StructDecl):
+            if node.name in self.structs: self.error(f"duplicate struct '{node.name}'")
+            fields={}
+            for field_name, field_ref in node.fields:
+                if field_name in fields: self.error(f"duplicate field '{field_name}' in struct '{node.name}'")
+                fields[field_name]=self.type_name(field_ref)
+            self.structs[node.name]=fields
+            self.define(node.name,Symbol("struct:"+node.name))
+        elif isinstance(node, FieldAssign):
+            target_type=self.expr(node.target)
+            if not target_type.startswith("struct:"): self.error("field assignment requires a struct")
+            struct_name=target_type[7:]; fields=self.structs.get(struct_name,{})
+            if node.name not in fields: self.error(f"struct '{struct_name}' has no field '{node.name}'")
+            self.require(self.expr(node.value),fields[node.name],f"assignment to field '{node.name}'")
         elif isinstance(node, IndexAssign):
             target_type = self.expr(node.target)
             if not target_type.startswith("array[") or not target_type.endswith("]"):
@@ -133,7 +148,7 @@ class TypeChecker:
                 result_type = inferred_return
             self.scopes[-1][node.name] = Symbol("function", False, symbol.params, result_type)
         elif isinstance(node, ExprStmt):
-            if isinstance(node.expr, (Assign, IndexAssign)):
+            if isinstance(node.expr, (Assign, IndexAssign, FieldAssign)):
                 self.stmt(node.expr)
             else:
                 self.expr(node.expr)
@@ -169,6 +184,22 @@ class TypeChecker:
             if isinstance(node.value, str): return "string"
         if isinstance(node, Name):
             return self.lookup(node.value).type_name
+        if isinstance(node, StructLiteral):
+            if node.name not in self.structs: self.error(f"unknown struct type '{node.name}'")
+            expected=self.structs[node.name]; actual=dict(node.fields)
+            if len(actual)!=len(node.fields): self.error(f"duplicate field in '{node.name}' initializer")
+            missing=set(expected)-set(actual); extra=set(actual)-set(expected)
+            if missing: self.error(f"missing fields for '{node.name}': {', '.join(sorted(missing))}")
+            if extra: self.error(f"unknown fields for '{node.name}': {', '.join(sorted(extra))}")
+            for field_name, value in node.fields:
+                self.require(self.expr(value),expected[field_name],f"field '{field_name}' of '{node.name}'")
+            return "struct:"+node.name
+        if isinstance(node, Field):
+            target_type=self.expr(node.target)
+            if not target_type.startswith("struct:"): self.error("field access requires a struct")
+            struct_name=target_type[7:]; fields=self.structs.get(struct_name,{})
+            if node.name not in fields: self.error(f"struct '{struct_name}' has no field '{node.name}'")
+            return fields[node.name]
         if isinstance(node, ArrayLiteral):
             if not node.items:
                 self.error("cannot infer the element type of an empty array; add an explicit annotation")
