@@ -65,3 +65,10 @@ This milestone provides a concrete executable grammar path for arithmetic, strin
 Added `core/typecheck.py` as an initial static semantic pass over the reference AST. It infers the current core's `int`, `string`, `bool`, `null`, and function types, and rejects invalid conditions, mismatched assignments/operators, incorrect function arity, returns outside functions, and loop-control statements outside loops. The CLI now runs this pass before execution, and regression coverage was expanded.
 
 This is deliberately not marked as completion of the production type system: Y still needs explicit type annotations, the full declared type model, typed AST nodes, richer diagnostics, and semantic analysis for arrays, structs, modules, and native compilation. CI is being used to verify the new pass; a commit being pushed is not itself evidence that its workflow passed.
+
+
+## Explicit scalar type milestone
+
+The reference core AST and parser now accept optional type annotations on bindings, typed function parameters, and function result annotations. The initial semantic pass maps `i32`, `i64`, and `u8` to the current integer runtime category, `str` to string, and validates declared initializer, argument, and return types. Existing unannotated examples remain accepted for transition compatibility.
+
+This is not yet the full canonical typed AST. Array and optional type suffixes are parsed but deliberately rejected by semantic analysis until their runtime and IR semantics exist. Source spans on every AST node, structured diagnostic codes, control-flow return completeness, structs, arrays, and typed IR remain open work.
