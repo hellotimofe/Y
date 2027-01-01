@@ -312,6 +312,7 @@ class VM:
             if not isinstance(target,YStruct): raise YError("field assignment requires a struct")
             if n.name not in target.fields: raise YError(f"struct '{target.name}' has no field '{n.name}'")
             target.fields[n.name]=self.eval(n.value,s)
+        elif isinstance(n,IndexAssign): self.eval(n,s)
         elif isinstance(n,ExprStmt):
             if isinstance(n.expr,(Assign,IndexAssign,FieldAssign)): self.stmt(n.expr,s)
             else: self.eval(n.expr,s)
