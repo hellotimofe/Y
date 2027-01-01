@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import replace
 
 from cfg import CFGFunction
+from cfg_analysis import analyze_cfg
 from ir import IRExpr, LoweringError
 from liveness import analyze_liveness, _expression_uses
 from ssa import SSAFunction, SSAValue, verify_ssa_function
@@ -30,13 +31,14 @@ def eliminate_dead_code(function: SSAFunction, source: CFGFunction) -> SSAFuncti
     """
     verify_ssa_function(source, function)
     current = function
+    reachable = analyze_cfg(source).reachable
     while True:
         live = analyze_liveness(source, current)
         changed = False
         new_blocks = []
 
         for block in current.blocks:
-            if block.id not in live.live_in and block.id not in live.live_out:
+            if block.id not in reachable:
                 # Unreachable blocks are preserved verbatim; they are outside
                 # the executable data-flow domain of this prototype.
                 new_blocks.append(block)
