@@ -1,0 +1,45 @@
+"""End-to-end source-to-NASM driver for the supported integer Y subset.
+
+This composes the existing verified compiler stages. It intentionally compiles
+one named Y function at a time; top-level executable statements and unsupported
+types are not silently omitted or guessed.
+"""
+from __future__ import annotations
+
+from ycore import Parser, lex
+from ir import lower_to_ir
+from cfg import lower_to_cfg
+from ssa import convert_to_ssa
+from optimizer import optimize_pipeline
+from machine_lowering import lower_ssa_to_machine
+from machine_phis import resolve_machine_phis
+from x86_64 import emit_x86_64_nasm
+
+
+class YNativeCompileError(ValueError):
+    """Raised when a source program cannot use the current native subset."""
+
+
+def compile_function_to_nasm(source: str, function_name: str) -> str:
+    """Compile one named Y function through typed IR, SSA and x86-64 NASM."""
+    if not isinstance(source, str):
+        raise TypeError("source must be a string")
+    if not isinstance(function_name, str) or not function_name:
+        raise ValueError("function_name must be a non-empty string")
+
+    tree = Parser(lex(source)).parse()
+    typed_program = lower_to_ir(tree)
+    cfg_program = lower_to_cfg(typed_program)
+    matches = [function for function in cfg_program.functions
+               if function.name == function_name]
+    if not matches:
+        raise YNativeCompileError(f"Y function '{function_name}' was not found")
+    if len(matches) != 1:
+        raise YNativeCompileError(f"Y function '{function_name}' is ambiguous")
+
+    cfg_function = matches[0]
+    ssa_function = convert_to_ssa(cfg_function)
+    optimized_ssa = optimize_pipeline(ssa_function, cfg_function)
+    machine_function = lower_ssa_to_machine(cfg_function, optimized_ssa)
+    resolved_machine = resolve_machine_phis(machine_function)
+    return emit_x86_64_nasm(resolved_machine)
