@@ -108,3 +108,17 @@ print(live.live_out)
 ```
 
 Phi operands are recorded as uses on their incoming predecessor edges, not as ordinary uses in the merge block. The result exposes block use/definition sets and phi definitions for later register allocation and dead-code elimination. This analysis does not itself remove instructions.
+
+
+
+### SSA dead-code elimination
+
+Use the conservative DCE pass after lowering to SSA:
+
+```python
+from dce import eliminate_dead_code
+
+clean_ssa = eliminate_dead_code(optimized_ssa, cfg)
+```
+
+It removes unused pure scalar definitions and dead phi nodes iteratively. Calls and potentially trapping operations such as division are retained. Unreachable blocks are preserved. The pass validates SSA before and after transformation.
