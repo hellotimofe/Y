@@ -175,3 +175,8 @@ This is an allocation analysis milestone only: spill locations, spill loads/stor
 
 
 Register-allocation regression tests initially exposed a gap: blocks containing only block-local values can have empty live-in/live-out sets while still requiring interference analysis at instruction points. The allocator was corrected to use CFG reachability rather than treating empty boundary sets as unreachable. The corrected implementation and all core regression tests passed GitHub Actions run 53203422176 (run #88). This verifies the current test suite, not a complete native backend or spill-code implementation.
+
+
+### Spill-slot layout planning
+
+Extended the experimental register allocator with `layout_spills()`, which assigns deterministic, aligned, non-overlapping stack-frame slots to values classified as spills. It supports per-value size/alignment overrides and rounds the total frame allocation to a requested stack alignment. Offsets are abstract frame-base offsets. This does not yet generate spill loads/stores, rewrite SSA instructions, or implement a target ABI, stack-frame prologue/epilogue, or machine code.
