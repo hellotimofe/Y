@@ -202,3 +202,8 @@ Added `core/machine_phis.py` with edge-specific parallel-copy scheduling. It rem
 ### Machine spill insertion milestone
 
 Added `core/machine_spills.py`. It lays out deterministic aligned frame-relative slots and rewrites spilled machine virtual-register uses/definitions into explicit abstract loads/stores. It handles spilled address base/index registers and saves incoming spilled parameters in a synthetic entry prologue, avoiding reinitialization if the original CFG entry has a backedge. The pass requires phi resolution first. GitHub Actions run #110 passed the complete core regression suite and hello example. This is abstract machine-IR spill materialization only: frame setup, physical register assignment and target instruction emission remain outstanding.
+
+
+### Initial x86-64 backend milestone
+
+Added `core/x86_64.py`, a NASM Intel-syntax emitter for a restricted System V AMD64 integer/bool subset. It emits function prologues/epilogues, stack homes for virtual registers, parameter moves, arithmetic/comparison/unary instructions, 64-bit loads/stores, direct calls with up to six register arguments, branches, and returns. Frame-relative spill operands map to rbp-relative addresses. The implementation intentionally uses stack homes instead of claiming physical register allocation. It rejects strings, indirect calls, and unsupported argument counts. GitHub Actions run #115 passed the full Python regression suite and hello example. The workflow does not yet invoke NASM or execute emitted native code; assembler/linker integration, runtime support, strings, full ABI coverage and optimized register allocation remain open.
