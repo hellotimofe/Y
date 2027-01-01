@@ -1,0 +1,2 @@
+fn greet(name) { print("Hello, " + name + "!"); }
+greet("Y");
