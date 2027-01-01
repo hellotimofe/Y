@@ -160,3 +160,8 @@ Added `core/liveness.py` with backwards data-flow liveness for the scalar SSA re
 ### Conservative SSA dead-code elimination
 
 Added `core/dce.py` with iterative dead-code elimination driven by the edge-sensitive SSA liveness analysis. It removes unused pure `let`/`store` definitions and dead phi nodes, then repeats analysis so newly unused definitions can also be removed. Calls and `eval` instructions are preserved. Division and other potentially trapping operations are conservatively retained even when their result is unused. Unreachable blocks are preserved. Regression tests cover dead chains, live values, side effects, potentially trapping division, and unused branch phis. This remains a scalar SSA optimization prototype, not a complete optimizer or native backend.
+
+
+### Combined scalar SSA optimization pipeline
+
+Added `optimize_pipeline(function, source, max_iterations=8)` to run constant folding/propagation, SSA copy propagation, and conservative dead-code elimination repeatedly until the SSA function stabilizes or the iteration bound is reached. The pipeline verifies SSA at each pass boundary through the individual passes and before returning. It is an initial scalar pipeline; it does not yet include inlining, loop optimizations, register allocation, or native code generation.
