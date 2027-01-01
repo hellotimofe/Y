@@ -259,56 +259,78 @@ def convert_to_ssa(function: CFGFunction) -> SSAFunction:
 
 
 def verify_ssa_function(source: CFGFunction, function: SSAFunction) -> None:
-    """Check phi edge coverage and uniqueness/definition-before-use for SSA values."""
+    """Validate SSA definitions, ordinary uses, phi edges, and dominance."""
     from ir import IRExpr
 
     if function.entry != source.entry:
         raise LoweringError("SSA entry block differs from source CFG", source.token)
-    source_ids = {block.id for block in source.blocks}
-    if {block.id for block in function.blocks} != source_ids:
+    source_by_id = {block.id: block for block in source.blocks}
+    blocks_by_id = {block.id: block for block in function.blocks}
+    if set(blocks_by_id) != set(source_by_id):
         raise LoweringError("SSA block set differs from source CFG", source.token)
 
-    definitions: set[SSAValue] = set()
-    for value, _ in function.params:
+    analysis = analyze_cfg(source)
+    # Each definition is recorded as (block ID, position). Parameters and phis
+    # are available before ordinary instructions at their respective block.
+    definitions: dict[SSAValue, tuple[int, int]] = {}
+
+    def add_definition(value, block_id, position, token):
         if value in definitions:
-            raise LoweringError("duplicate SSA parameter definition", source.token)
-        definitions.add(value)
+            raise LoweringError("duplicate SSA definition", token)
+        definitions[value] = (block_id, position)
+
+    for value, _ in function.params:
+        add_definition(value, function.entry, -2, source.token)
 
     for block in function.blocks:
         for phi in block.phis:
-            if phi.result in definitions:
-                raise LoweringError("duplicate SSA phi definition", source.token)
-            definitions.add(phi.result)
-        for instruction in block.instructions:
+            add_definition(phi.result, block.id, -1, source.token)
+        for index, instruction in enumerate(block.instructions):
             if instruction.result is not None:
-                if instruction.result in definitions:
-                    raise LoweringError("duplicate SSA instruction definition", instruction.token)
-                definitions.add(instruction.result)
+                add_definition(instruction.result, block.id, index, instruction.token)
 
-    def check_expr(expr):
-        if isinstance(expr, IRExpr):
-            if expr.op == "name" and not isinstance(expr.value, (SSAValue, str)):
+    def check_use(value, use_block, use_position, token):
+        if not isinstance(value, SSAValue):
+            return  # Global function/builtin symbol, not a local SSA value.
+        definition = definitions.get(value)
+        if definition is None:
+            raise LoweringError("SSA use references an undefined value", token)
+        def_block, def_position = definition
+        if def_block == use_block:
+            if def_position >= use_position:
+                raise LoweringError("SSA value is used before its definition", token)
+        elif def_block not in analysis.dominators.get(use_block, frozenset()):
+            raise LoweringError("SSA definition does not dominate its use", token)
+
+    def check_expr(expr, use_block, use_position):
+        if not isinstance(expr, IRExpr):
+            raise LoweringError("SSA instruction contains a non-IR expression")
+        if expr.op == "name":
+            if not isinstance(expr.value, (SSAValue, str)):
                 raise LoweringError("SSA name use has an invalid symbol reference", expr.token)
-            for child in expr.args:
-                check_expr(child)
+            check_use(expr.value, use_block, use_position, expr.token)
+        for child in expr.args:
+            check_expr(child, use_block, use_position)
 
     for block in function.blocks:
-        expected_preds = set()
-        source_block = next(item for item in source.blocks if item.id == block.id)
-        # The edge coverage check is performed against all actual CFG predecessors.
+        source_block = source_by_id[block.id]
+        expected_preds = set(analysis.predecessors[block.id])
         for phi in block.phis:
-            incoming_blocks = {pred for pred, _ in phi.incoming}
-            if incoming_blocks != set(
-                pred.id for pred in source.blocks if block.id in pred.terminator.targets
-            ):
+            incoming = dict(phi.incoming)
+            if len(incoming) != len(phi.incoming) or set(incoming) != expected_preds:
                 raise LoweringError("SSA phi incoming edges do not match CFG predecessors", source.token)
-            if any(value not in definitions for _, value in phi.incoming):
-                raise LoweringError("SSA phi uses an undefined value", source.token)
-        for instruction in block.instructions:
+            for predecessor, value in phi.incoming:
+                # A phi operand is used on its incoming edge, at the end of
+                # the predecessor, rather than at the start of the phi block.
+                check_use(value, predecessor,
+                          len(blocks_by_id[predecessor].instructions) + 1, source.token)
+
+        for index, instruction in enumerate(block.instructions):
             for expr in instruction.exprs:
-                check_expr(expr)
-        for expr in source_block.terminator.operands:
-            # Terminator expressions are stored in the renamed block terminator.
-            pass
+                check_expr(expr, block.id, index)
         for expr in block.terminator.operands:
-            check_expr(expr)
+            check_expr(expr, block.id, len(block.instructions) + 1)
+
+        # The source and SSA CFG must retain identical control-flow shape.
+        if block.terminator.op != source_block.terminator.op or block.terminator.targets != source_block.terminator.targets:
+            raise LoweringError("SSA terminator differs from source CFG", source.token)
