@@ -38,7 +38,7 @@ class CoreTests(unittest.TestCase):
 
     def test_diagnostic_has_stable_code_and_caret(self):
         from ycore import format_diagnostic
-        source = "let answer = 1;\\nprint(answer)"
+        source = "let answer = 1;\nprint(answer)"
         with self.assertRaises(YError) as caught:
             Parser(lex(source)).parse()
         self.assertEqual(caught.exception.code, "Y0001")
@@ -53,14 +53,14 @@ class CoreTests(unittest.TestCase):
         self.assertEqual(caught.exception.code, "Y2001")
 
     def test_ast_nodes_retain_start_tokens(self):
-        tree = Parser(lex('let first = 1;\\nlet second = first + 2;')).parse()
+        tree = Parser(lex('let first = 1;\nlet second = first + 2;')).parse()
         self.assertEqual((tree.statements[0].token.line, tree.statements[0].token.column), (1, 1))
         self.assertEqual((tree.statements[1].token.line, tree.statements[1].token.column), (2, 1))
         self.assertEqual((tree.statements[1].value.token.line, tree.statements[1].value.token.column), (2, 14))
 
     def test_semantic_diagnostic_includes_source_location(self):
         from ycore import format_diagnostic
-        source = 'let okay = 1;\\nlet broken: i32 = "not an integer";'
+        source = 'let okay = 1;\nlet broken: i32 = "not an integer";'
         with self.assertRaises(YError) as caught:
             compile_and_run(source)
         self.assertEqual(caught.exception.code, "Y2001")
