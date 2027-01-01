@@ -42,6 +42,24 @@ class CFGAnalysisTests(unittest.TestCase):
             if block.id not in analysis.reachable:
                 self.assertEqual(analysis.dominators[block.id], frozenset())
 
+    def test_if_merge_is_in_both_branch_dominance_frontiers(self):
+        fn = self.lower_entry("if (true) { print(1); } else { print(2); }")
+        analysis = analyze_cfg(fn)
+        merge = next(b.id for b in fn.blocks
+                     if len(analysis.predecessors[b.id]) == 2)
+        left, right = analysis.predecessors[merge]
+        self.assertIn(merge, analysis.dominance_frontiers[left])
+        self.assertIn(merge, analysis.dominance_frontiers[right])
+        self.assertEqual(analysis.immediate_dominators[merge], fn.entry)
+
+    def test_loop_header_is_in_loop_body_dominance_frontier(self):
+        fn = self.lower_entry("var x = 0; while (x < 3) { x = x + 1; }")
+        analysis = analyze_cfg(fn)
+        header = next(b.id for b in fn.blocks if b.terminator.op == "branch")
+        body = fn.blocks[[b.id for b in fn.blocks].index(header)].terminator.targets[0]
+        self.assertIn(header, analysis.dominance_frontiers[body])
+        self.assertEqual(analysis.immediate_dominators[header], fn.entry)
+
 
 if __name__ == "__main__":
     unittest.main()
