@@ -23,7 +23,7 @@ Y is complete only when all gates below are implemented and reproducibly verifie
 | Canonical typed AST | Immutable AST for all grammar forms, source spans, typed side tables | Partial / not verified end-to-end |
 | Semantic analysis | Name resolution, type checking, control-flow and return analysis | Partial |
 | Runtime and standard library | Strings, arrays, structured data, I/O, memory and error behavior | Incomplete |
-| IR | Typed, target-independent IR with verifier | Incomplete |
+| IR | Typed, target-independent IR with verifier | Initial scalar/control-flow IR and structural verifier; arrays/structs and native lowering pending |
 | Linux backend | Full supported language lowering and executable tests | Partial |
 | Windows backend | Native Windows executable generation and Windows CI execution | Not verified |
 | Y-written compiler | Frontend, semantic analysis and codegen implemented in Y | Incomplete |
@@ -71,7 +71,7 @@ This is deliberately not marked as completion of the production type system: Y s
 
 The reference core AST and parser now accept optional type annotations on bindings, typed function parameters, and function result annotations. The initial semantic pass maps `i32`, `i64`, and `u8` to the current integer runtime category, `str` to string, and validates declared initializer, argument, and return types. Existing unannotated examples remain accepted for transition compatibility.
 
-This is not yet the full canonical typed AST. Array and optional type suffixes are parsed but deliberately rejected by semantic analysis until their runtime and IR semantics exist. Source spans on every AST node, structured diagnostic codes, control-flow return completeness, structs, arrays, and typed IR remain open work.
+This is not yet the full canonical typed AST. Array and optional type suffixes are parsed but deliberately rejected by semantic analysis until their runtime and IR semantics exist. End offsets, control-flow return completeness, richer diagnostic spans, and full typed IR remain open work.
 
 
 ## Array core milestone
@@ -88,9 +88,16 @@ The reference core now supports named struct declarations, typed struct initiali
 
 ## Source-aware diagnostic milestone
 
-The reference core now assigns stable diagnostic identifiers to syntax/lexing failures (Y0001) and semantic-analysis failures (Y2001), and the CLI renders a source excerpt with a caret when the lexer or parser can identify a token location. File I/O failures use Y0002. Semantic errors intentionally do not claim a line/column yet: AST nodes do not carry source spans, so attaching precise locations requires the next frontend change. This is a first diagnostic foundation, not the final diagnostic taxonomy.
+The reference core now assigns stable diagnostic identifiers to syntax/lexing failures (Y0001) and semantic-analysis failures (Y2001), and the CLI renders a source excerpt with a caret when the lexer or parser can identify a token location. File I/O failures use Y0002. At this stage, semantic errors did not yet claim a line/column; the subsequent AST source-location milestone below adds start-token locations. This is a first diagnostic foundation, not the final diagnostic taxonomy.
 
 
 ## AST source locations
 
 AST nodes now retain their starting token (line and column). The type checker preserves the active node context while recursively checking expressions and statements, allowing semantic errors to carry the relevant node's starting location. The CLI therefore renders caret diagnostics for both syntax and common semantic errors. Current spans are start-token locations only; end offsets, precise field-name spans, and richer multi-label diagnostics are not implemented yet.
+
+
+## Initial typed IR milestone
+
+Added `core/ir.py` with immutable IR expression, instruction, block, function, and program records. The lowering pass first runs the reference semantic checker, then lowers scalar expressions, bindings, assignment, calls, functions, returns, and structured if/while control flow. The verifier checks IR instruction shapes, operand arity, supported scalar types, duplicate function names, and loop-control placement.
+
+This is an initial target-independent representation, not a native backend or complete typed IR. Arrays and structs are deliberately rejected by this lowering slice because their storage, layout, and ABI contracts are not yet defined. The IR still needs explicit basic-block/terminator semantics, symbol IDs, complete type identity, source spans, optimization passes, and backend integration. Tests are in `core/tests/test_ir.py`.
