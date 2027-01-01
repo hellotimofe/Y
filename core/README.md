@@ -168,3 +168,8 @@ Added machine_lowering.py to lower the currently supported scalar SSA subset int
 ### Machine phi resolution
 
 `machine_phis.py` removes explicit machine phi nodes by scheduling edge-specific parallel copies. It inserts copies in a predecessor when the edge is unambiguous, splits multi-successor predecessor edges so copies run only on the selected edge, and uses a temporary virtual register to break copy cycles. This pass requires phi inputs to match the actual CFG predecessor set. It does not yet insert spill code or emit target instructions.
+
+
+### Machine spill insertion
+
+`machine_spills.py` materializes an explicitly supplied set of spilled virtual registers. It assigns deterministic aligned frame-relative slots, reloads spilled uses into short-lived virtual registers, stores spilled definitions, rewrites spilled base/index registers inside memory operands, and saves spilled incoming parameters in a dedicated synthetic prologue block. The result reports slot layout and aligned frame size. The target backend must still establish the frame-base convention and emit the actual loads/stores; this pass does not perform machine-register allocation itself. Resolve machine phis before running it.
