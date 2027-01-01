@@ -70,6 +70,49 @@ class OptimizerTests(unittest.TestCase):
         self.assertEqual(optimized.blocks[0].instructions[0].op, "eval")
 
 
+class DeadCodeEliminationTests(unittest.TestCase):
+    def test_removes_dead_pure_definition_chain(self):
+        from dce import eliminate_dead_code
+        cfg, ssa = OptimizerTests().lower_ssa(
+            "let a = 1 + 2; let b = a * 4; print(0);"
+        )
+        result = eliminate_dead_code(ssa, cfg)
+        self.assertFalse(any(item.result is not None for block in result.blocks
+                             for item in block.instructions))
+
+    def test_keeps_value_used_by_output(self):
+        from dce import eliminate_dead_code
+        cfg, ssa = OptimizerTests().lower_ssa("let x = 6 * 7; print(x);")
+        result = eliminate_dead_code(ssa, cfg)
+        self.assertTrue(any(item.result is not None for block in result.blocks
+                            for item in block.instructions))
+
+    def test_preserves_side_effecting_calls(self):
+        from dce import eliminate_dead_code
+        cfg, ssa = OptimizerTests().lower_ssa("print(123);")
+        result = eliminate_dead_code(ssa, cfg)
+        self.assertTrue(any(item.op == "eval" for block in result.blocks
+                            for item in block.instructions))
+
+    def test_preserves_potentially_trapping_division(self):
+        from dce import eliminate_dead_code
+        cfg, ssa = OptimizerTests().lower_ssa(
+            "let risky = 8 / 2; print(0);"
+        )
+        result = eliminate_dead_code(ssa, cfg)
+        self.assertTrue(any(item.result is not None and item.exprs
+                            and item.exprs[0].op == "binary:/"
+                            for block in result.blocks for item in block.instructions))
+
+    def test_removes_unused_phi_and_branch_assignments(self):
+        from dce import eliminate_dead_code
+        cfg, ssa = OptimizerTests().lower_ssa(
+            "var x = 0; if (true) { x = 1; } else { x = 2; } print(9);"
+        )
+        result = eliminate_dead_code(ssa, cfg)
+        self.assertFalse(any(block.phis for block in result.blocks))
+
+
 if __name__ == "__main__":
     unittest.main()
 
