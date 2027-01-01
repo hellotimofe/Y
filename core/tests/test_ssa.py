@@ -6,7 +6,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from ycore import Parser, lex
 from ir import lower_to_ir, LoweringError
 from cfg import lower_to_cfg
-from ssa import SSAPlan, plan_ssa, verify_ssa_plan
+from ssa import SSAPlan, plan_ssa, verify_ssa_plan, convert_to_ssa, SSAValue
 
 
 class SSATests(unittest.TestCase):
@@ -55,6 +55,36 @@ class SSATests(unittest.TestCase):
                 definition_blocks=plan_ssa(fn).definition_blocks,
                 phi_nodes={},
             ))
+
+
+    def test_ssa_conversion_versions_straight_line_assignments(self):
+        fn = self.lower_entry("var x = 1; x = x + 1; print(x);")
+        converted = convert_to_ssa(fn)
+        entry = next(block for block in converted.blocks if block.id == converted.entry)
+        x_results = [item.result for item in entry.instructions if item.result and item.result.name == "x"]
+        self.assertEqual([value.version for value in x_results], [0, 1])
+        use = entry.instructions[1].exprs[0].args[0]
+        self.assertEqual(use.value, SSAValue("x", 0))
+
+    def test_ssa_conversion_emits_branch_phi_with_edge_values(self):
+        fn = self.lower_entry(
+            "var x = 0; if (true) { x = 1; } else { x = 2; } print(x);"
+        )
+        converted = convert_to_ssa(fn)
+        phi_blocks = [block for block in converted.blocks if block.phis]
+        self.assertEqual(len(phi_blocks), 1)
+        phi = phi_blocks[0].phis[0]
+        self.assertEqual(phi.result.name, "x")
+        self.assertEqual(len(phi.incoming), 2)
+        self.assertEqual({value.name for _, value in phi.incoming}, {"x"})
+
+    def test_ssa_conversion_emits_loop_carried_phi(self):
+        fn = self.lower_entry("var x = 0; while (x < 3) { x = x + 1; } print(x);")
+        converted = convert_to_ssa(fn)
+        header = next(block for block in converted.blocks
+                      if block.terminator.op == "branch")
+        self.assertEqual(len(header.phis), 1)
+        self.assertEqual(len(header.phis[0].incoming), 2)
 
 
 if __name__ == "__main__":
