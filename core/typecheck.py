@@ -27,7 +27,8 @@ class TypeChecker:
         self.structs: dict[str, dict[str,str]] = {}
 
     def error(self, message: str):
-        raise YError("type error: " + message)
+        # AST source spans are not propagated yet; do not invent a location.
+        raise YError("type error: " + message, code="Y2001")
 
     def define(self, name: str, symbol: Symbol):
         scope = self.scopes[-1]
