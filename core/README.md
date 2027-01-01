@@ -151,3 +151,10 @@ print(spill_layout.frame_size)
 ```
 
 The layout supports per-value (size, alignment) overrides. Offsets are abstract positive frame-base offsets; no target ABI has yet been selected. This is stack-slot planning only: it does not insert spill loads/stores, rewrite SSA operands, emit a frame prologue/epilogue, or establish a calling convention.
+
+
+### Machine IR prototype
+
+Added machine_ir.py as a target-independent machine-level representation with typed virtual registers, typed immediates, abstract memory operands, explicit instructions, basic blocks, and branch/return terminators. verify_machine_function() validates operand kinds, instruction arity, register ranges, memory addressing constraints, terminator shapes, and control-flow targets.
+
+This is the machine-IR data model and verifier only. It is not yet populated from SSA, does not rewrite spills into loads/stores, and does not select or encode x86-64 instructions. Regression tests are in tests/test_machine_ir.py.
