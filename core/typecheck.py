@@ -25,10 +25,11 @@ class TypeChecker:
         self.loop_depth = 0
         self.function_returns: list[list[str]] = []
         self.structs: dict[str, dict[str,str]] = {}
+        self.current_node: Node | None = None
 
     def error(self, message: str):
-        # AST source spans are not propagated yet; do not invent a location.
-        raise YError("type error: " + message, code="Y2001")
+        token = self.current_node.token if self.current_node is not None else None
+        raise YError("type error: " + message, token=token, code="Y2001")
 
     def define(self, name: str, symbol: Symbol):
         scope = self.scopes[-1]
@@ -88,6 +89,14 @@ class TypeChecker:
                 self.pop()
 
     def stmt(self, node: Node):
+        previous = self.current_node
+        self.current_node = node
+        try:
+            return self._stmt(node)
+        finally:
+            self.current_node = previous
+
+    def _stmt(self, node: Node):
         if isinstance(node, Binding):
             value_type = self.expr(node.value)
             declared = self.type_name(node.type_ref)
@@ -178,6 +187,14 @@ class TypeChecker:
             self.error(f"unsupported statement {type(node).__name__}")
 
     def expr(self, node: Node) -> str:
+        previous = self.current_node
+        self.current_node = node
+        try:
+            return self._expr(node)
+        finally:
+            self.current_node = previous
+
+    def _expr(self, node: Node) -> str:
         if isinstance(node, Literal):
             if node.value is None: return "null"
             if isinstance(node.value, bool): return "bool"
