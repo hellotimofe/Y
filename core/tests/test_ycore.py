@@ -36,6 +36,23 @@ class CoreTests(unittest.TestCase):
         with self.assertRaises(YError):
             Parser(lex('let = 1;')).parse()
 
+    def test_diagnostic_has_stable_code_and_caret(self):
+        from ycore import format_diagnostic
+        source = "let answer = 1;\\nprint(answer)"
+        with self.assertRaises(YError) as caught:
+            Parser(lex(source)).parse()
+        self.assertEqual(caught.exception.code, "Y0001")
+        rendered = format_diagnostic(caught.exception, source, "example.y")
+        self.assertIn("y[Y0001]:", rendered)
+        self.assertIn("example.y:", rendered)
+        self.assertIn("^", rendered)
+
+    def test_semantic_diagnostic_has_stable_code(self):
+        with self.assertRaises(YError) as caught:
+            compile_and_run('let value: i32 = "wrong";')
+        self.assertEqual(caught.exception.code, "Y2001")
+
+
     def test_static_type_check_accepts_valid_program(self):
         self.assertEqual(compile_and_run('fn square(x) { return x * x; } print(square(9));'), '81')
 
