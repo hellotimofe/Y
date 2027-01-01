@@ -99,7 +99,11 @@ class TypeRef(Node): name: str; suffixes: tuple[str,...] = ()
 @dataclass(frozen=True)
 class Parameter(Node): name: str; type_ref: TypeRef | None = None
 @dataclass(frozen=True)
-class Binding(Node): name: str; mutable: bool; value: Node; type_ref: TypeRef | None = None
+class TypeRef(Node): name: str; suffixes: tuple[str,...] = ()
+@dataclass(frozen=True)
+class Parameter(Node): name: str; type_ref: TypeRef | None = None
+@dataclass(frozen=True)
+class Binding(Node): name: str; mutable: bool; value: Node; type_ref: TypeRef | None = None; type_ref: TypeRef | None = None
 @dataclass(frozen=True)
 class Assign(Node): name: str; value: Node
 @dataclass(frozen=True)
@@ -139,6 +143,15 @@ class Parser:
         self.expect("{"); xs=[]
         while self.peek().kind not in ("}","EOF"): xs.append(self.statement())
         self.expect("}"); return Block(tuple(xs))
+    def type_ref(self):
+        name=self.expect("IDENT").value
+        suffixes=[]
+        while True:
+            if self.accept("["):
+                self.expect("]"); suffixes.append("[]")
+            elif self.accept("?"): suffixes.append("?")
+            else: break
+        return TypeRef(name,tuple(suffixes))
     def type_ref(self):
         name=self.expect("IDENT").value
         suffixes=[]
