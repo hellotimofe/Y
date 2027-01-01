@@ -162,20 +162,11 @@ def convert_to_ssa(function: CFGFunction) -> SSAFunction:
     for name, typ in function.params:
         params.append((new_value(name), typ))
 
-    phi_results: dict[int, dict[str, SSAValue]] = {}
-    for block_id, names in plan.phi_nodes.items():
-        phi_results[block_id] = {}
-        for name in names:
-            phi_results[block_id][name] = new_value(name) if block_id == function.entry else None
-
-    # Phi results must be allocated when their own block is entered, not globally.
-    # Undo the temporary placeholder allocation above by rebuilding the stacks.
-    counters.clear()
-    stacks.clear()
-    params.clear()
-    for name, typ in function.params:
-        params.append((new_value(name), typ))
-    phi_results = {block_id: {} for block_id in plan.phi_nodes}
+    # Phi results are allocated when their own block is entered during dominator
+    # tree traversal, so they are in scope for all dominated blocks.
+    phi_results: dict[int, dict[str, SSAValue]] = {
+        block_id: {} for block_id in plan.phi_nodes
+    }
 
     children = {block_id: [] for block_id in blocks_by_id}
     for block_id, parent in analysis.immediate_dominators.items():
