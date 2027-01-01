@@ -149,3 +149,9 @@ The scalar optimizer now discovers constants across basic blocks by iterating SS
 ### SSA copy propagation
 
 Added a conservative copy-propagation pass for SSA. It resolves chains created by simple scalar `let`/`store` copies and phi nodes whose incoming edges resolve to the same SSA value. The pass rewrites expression uses only: it does not remove definitions or instructions, and validates the resulting SSA function. A regression test checks that a copied local is read through its original SSA value. This is not dead-code elimination.
+
+
+
+### Edge-sensitive SSA liveness analysis
+
+Added `core/liveness.py` with backwards data-flow liveness for the scalar SSA representation. The analysis reports per-block live-in/live-out, use and definition sets, phi definitions, and predecessor-edge phi uses. Phi operands are deliberately treated as edge uses rather than ordinary uses in the destination block, which is required for correct later register allocation and dead-code elimination. Unreachable blocks receive empty liveness sets. Regression tests cover loop-carried values and branch-merge phi edges. This is analysis only; dead-code elimination and register allocation are not yet implemented.
