@@ -232,7 +232,9 @@ class VM:
         if isinstance(n,Binding): s.define(n.name,self.eval(n.value,s),n.mutable)
         elif isinstance(n,Assign): s.set(n.name,self.eval(n.value,s))
         elif isinstance(n,Function): s.define(n.name,YFunction(n,s,self),False)
-        elif isinstance(n,ExprStmt): self.eval(n.expr,s)
+        elif isinstance(n,ExprStmt):
+            if isinstance(n.expr,Assign): self.stmt(n.expr,s)
+            else: self.eval(n.expr,s)
         elif isinstance(n,Block): self.run_block(n,Scope(s))
         elif isinstance(n,Return): raise _Return(None if n.value is None else self.eval(n.value,s))
         elif isinstance(n,If):
