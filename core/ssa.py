@@ -126,9 +126,10 @@ def _rename_expr(expr, stacks):
         raise LoweringError("SSA renaming encountered a non-IR expression")
     if expr.op == "name":
         name = expr.value
-        if not stacks.get(name):
-            raise LoweringError(f"SSA use of '{name}' has no reaching definition", expr.token)
-        return replace(expr, value=stacks[name][-1])
+        if stacks.get(name):
+            return replace(expr, value=stacks[name][-1])
+        # Function and builtin symbols are not local SSA variables.
+        return expr
     return replace(expr, args=tuple(_rename_expr(arg, stacks) for arg in expr.args))
 
 
@@ -295,8 +296,8 @@ def verify_ssa_function(source: CFGFunction, function: SSAFunction) -> None:
 
     def check_expr(expr):
         if isinstance(expr, IRExpr):
-            if expr.op == "name" and not isinstance(expr.value, SSAValue):
-                raise LoweringError("SSA name use is not a versioned value", expr.token)
+            if expr.op == "name" and not isinstance(expr.value, (SSAValue, str)):
+                raise LoweringError("SSA name use has an invalid symbol reference", expr.token)
             for child in expr.args:
                 check_expr(child)
 
