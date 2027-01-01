@@ -187,3 +187,8 @@ Extended the experimental register allocator with `layout_spills()`, which assig
 Added core/machine_ir.py with explicit virtual-register, immediate, memory, instruction, block, and terminator records. Its verifier checks register bounds and types, supported instruction forms and arities, memory operand constraints, branch conditions, and CFG target validity. Tests are in core/tests/test_machine_ir.py.
 
 This is a typed representation foundation, not yet an SSA-to-machine lowering pass or native backend. The next steps are SSA expression/instruction selection into this IR, explicit phi parallel-copy resolution, spill load/store insertion using the existing spill layout, and then target-specific x86-64 lowering and ABI handling.
+
+
+### SSA-to-machine lowering milestone
+
+Added `core/machine_lowering.py` and regression coverage. The pass lowers the supported scalar SSA subset into virtual-register machine IR, including constants, scalar arithmetic/comparisons, unary operators, calls, branches, returns, and explicit phi records. It verifies the resulting machine function. Short-circuit boolean operators are intentionally rejected pending CFG expansion so evaluation order and side effects are not silently changed. This does not yet resolve phis into parallel copies, materialize spills, implement a target ABI, or emit native instructions.
