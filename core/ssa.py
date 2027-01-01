@@ -1,8 +1,8 @@
-"""SSA construction planning: variable definition sites and phi placement.
+"""SSA construction and verification for the current name-based scalar IR.
 
-This module intentionally stops before renaming values. It computes the exact
-iterated-dominance-frontier phi placement for the current name-based scalar IR.
-Lexical symbol IDs and complete SSA renaming are a later milestone.
+The module computes iterated-dominance-frontier phi placement, renames scalar
+values, and validates use-definition dominance. Lexical symbol IDs and native
+backend consumption remain later milestones.
 """
 from __future__ import annotations
 
