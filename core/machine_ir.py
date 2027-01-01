@@ -59,6 +59,13 @@ class MachineInstruction:
 
 
 @dataclass(frozen=True)
+class MachinePhi:
+    result: VirtualRegister
+    incoming: tuple[tuple[int, VirtualRegister], ...]
+    token: Any = None
+
+
+@dataclass(frozen=True)
 class MachineTerminator:
     opcode: str
     operands: tuple[Any, ...] = ()
@@ -71,6 +78,7 @@ class MachineBlock:
     id: int
     instructions: tuple[MachineInstruction, ...]
     terminator: MachineTerminator
+    phis: tuple[MachinePhi, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -147,6 +155,17 @@ def verify_machine_function(function: MachineFunction) -> None:
     for block in function.blocks:
         if not isinstance(block.id, int) or isinstance(block.id, bool) or block.id < 0:
             raise MachineIRError("machine block IDs must be non-negative integers")
+        for phi in block.phis:
+            _check_vreg(phi.result, function.virtual_register_count)
+            incoming_blocks = [pred for pred, _ in phi.incoming]
+            if len(incoming_blocks) != len(set(incoming_blocks)):
+                raise MachineIRError("machine phi has duplicate predecessor entries", phi.token)
+            for predecessor, value in phi.incoming:
+                if predecessor not in known:
+                    raise MachineIRError(f"machine phi predecessor {predecessor} does not exist", phi.token)
+                _check_vreg(value, function.virtual_register_count)
+            if any(value.type_name != phi.result.type_name for _, value in phi.incoming):
+                raise MachineIRError("machine phi input type differs from result type", phi.token)
         for instruction in block.instructions:
             if instruction.opcode not in INSTRUCTION_ARITY:
                 raise MachineIRError(f"unsupported machine opcode '{instruction.opcode}'",
@@ -155,10 +174,21 @@ def verify_machine_function(function: MachineFunction) -> None:
             if expected is not None and len(instruction.operands) != expected:
                 raise MachineIRError(
                     f"{instruction.opcode} expects {expected} operands", instruction.token)
-            if instruction.opcode == "call" and len(instruction.operands) < 1:
-                raise MachineIRError("call expects a callee operand", instruction.token)
-            for operand in instruction.operands:
-                _check_operand(operand, function.virtual_register_count)
+            if instruction.opcode == "call":
+                if len(instruction.operands) < 2:
+                    raise MachineIRError("call expects a callee and result slot", instruction.token)
+                callee, destination, *arguments = instruction.operands
+                if not isinstance(callee, (str, VirtualRegister)):
+                    raise MachineIRError("call callee must be a symbol or virtual register", instruction.token)
+                if isinstance(callee, VirtualRegister):
+                    _check_vreg(callee, function.virtual_register_count)
+                if destination is not None:
+                    _check_vreg(destination, function.virtual_register_count)
+                for operand in arguments:
+                    _check_operand(operand, function.virtual_register_count)
+            else:
+                for operand in instruction.operands:
+                    _check_operand(operand, function.virtual_register_count)
             if instruction.opcode in {"const", "move", "copy", "load", *UNARY_OPS, *BINARY_OPS}:
                 if not isinstance(instruction.operands[0], VirtualRegister):
                     raise MachineIRError(
