@@ -210,3 +210,8 @@ Added `core/x86_64.py`, a NASM Intel-syntax emitter for a restricted System V AM
 
 
 The x86-64 emitter reserves separate stack regions for virtual-register homes and negative-displacement spill slots, preventing the two storage classes from aliasing. Regression coverage verifies the adjusted rbp-relative offsets. The full Python suite and hello example passed in GitHub Actions run #118.
+
+
+### End-to-end source-to-NASM driver
+
+`compiler.py` exposes `compile_function_to_nasm(source, function_name)`. It parses and type-checks Y source, lowers to typed IR and CFG, converts and optimizes SSA, lowers to machine IR, resolves machine phis, and emits NASM through the current x86-64 subset. It compiles one named function per call; top-level executable code is not silently included. Current backend restrictions still apply (notably integer/bool-oriented native operations and no string runtime). Regression tests cover a typed arithmetic function, a control-flow merge requiring phi resolution, missing function diagnostics, and rejection of unsupported string return output. GitHub Actions run #121 completed its core regression and hello-example steps successfully.
