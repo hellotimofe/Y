@@ -84,3 +84,8 @@ This is reference-interpreter functionality, not yet a native array ABI or produ
 ## Struct core milestone
 
 The reference core now supports named struct declarations, typed struct initializers, field reads, and field mutation. The semantic checker verifies declared field types, rejects duplicate declarations/fields, and checks that struct initializers provide exactly the declared fields. Struct values currently use a simple reference-runtime object representation; canonical layout, memory ownership, constructors, serialization, and native backend lowering remain future work.
+
+
+## Source-aware diagnostic milestone
+
+The reference core now assigns stable diagnostic identifiers to syntax/lexing failures (Y0001) and semantic-analysis failures (Y2001), and the CLI renders a source excerpt with a caret when the lexer or parser can identify a token location. File I/O failures use Y0002. Semantic errors intentionally do not claim a line/column yet: AST nodes do not carry source spans, so attaching precise locations requires the next frontend change. This is a first diagnostic foundation, not the final diagnostic taxonomy.
