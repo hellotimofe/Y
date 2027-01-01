@@ -215,3 +215,8 @@ The x86-64 emitter reserves separate stack regions for virtual-register homes an
 ### End-to-end source-to-NASM driver
 
 `compiler.py` exposes `compile_function_to_nasm(source, function_name)`. It parses and type-checks Y source, lowers to typed IR and CFG, converts and optimizes SSA, lowers to machine IR, resolves machine phis, and emits NASM through the current x86-64 subset. It compiles one named function per call; top-level executable code is not silently included. Current backend restrictions still apply (notably integer/bool-oriented native operations and no string runtime). Regression tests cover a typed arithmetic function, a control-flow merge requiring phi resolution, missing function diagnostics, and rejection of unsupported string return output. GitHub Actions run #121 completed its core regression and hello-example steps successfully.
+
+
+### NASM assembler integration
+
+The CI workflow now installs NASM and runs `test_nasm_integration.py`. That test compiles a Y function containing arithmetic and a control-flow merge through the full source-to-NASM pipeline, assembles the generated output with `nasm -f elf64`, and verifies a non-empty ELF64 object file is produced. GitHub Actions run #124 passed, including NASM installation, the full Python test suite (including the real assembler test), and the Hello Y check. This validates assembly syntax and object generation; it does not yet link or execute the generated object.
