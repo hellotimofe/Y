@@ -135,3 +135,19 @@ optimized_ssa = optimize_pipeline(ssa, cfg)
 ```
 
 The pipeline repeats constant propagation, copy propagation, and conservative DCE until stable (up to a configurable iteration limit). It is experimental and does not yet generate machine code.
+
+
+### Spill-slot layout (experimental)
+
+The register allocator can now assign deterministic, aligned stack-frame slots to values it reports as spills:
+
+```python
+from regalloc import allocate_registers, layout_spills
+
+allocation = allocate_registers(cfg, ssa, register_count=4)
+spill_layout = layout_spills(allocation, stack_alignment=16)
+print(spill_layout.slots)
+print(spill_layout.frame_size)
+```
+
+The layout supports per-value (size, alignment) overrides. Offsets are abstract positive frame-base offsets; no target ABI has yet been selected. This is stack-slot planning only: it does not insert spill loads/stores, rewrite SSA operands, emit a frame prologue/epilogue, or establish a calling convention.
