@@ -133,7 +133,7 @@ class TypeChecker:
                 result_type = inferred_return
             self.scopes[-1][node.name] = Symbol("function", False, symbol.params, result_type)
         elif isinstance(node, ExprStmt):
-            if isinstance(node.expr, Assign):
+            if isinstance(node.expr, (Assign, IndexAssign)):
                 self.stmt(node.expr)
             else:
                 self.expr(node.expr)
