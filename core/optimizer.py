@@ -192,3 +192,24 @@ def propagate_copies(function: SSAFunction, source) -> SSAFunction:
     result = replace(function, blocks=tuple(blocks))
     verify_ssa_function(source, result)
     return result
+
+
+def optimize_pipeline(function: SSAFunction, source, max_iterations: int = 8) -> SSAFunction:
+    """Run scalar constant, copy, and dead-code passes to a stable result."""
+    if max_iterations < 1:
+        raise LoweringError("optimizer max_iterations must be positive")
+    from dce import eliminate_dead_code
+
+    verify_ssa_function(source, function)
+    current = function
+    for _ in range(max_iterations):
+        updated = optimize_ssa(current, source)
+        updated = propagate_copies(updated, source)
+        updated = eliminate_dead_code(updated, source)
+        if updated == current:
+            return updated
+        current = updated
+    # A bounded pipeline is deterministic and safe; callers can rerun it if
+    # future passes introduce longer optimization chains.
+    verify_ssa_function(source, current)
+    return current
