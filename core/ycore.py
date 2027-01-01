@@ -199,8 +199,9 @@ class Parser:
             op=self.take().kind; p=self.PRECEDENCE[op]
             right=self.expr(p if op=="=" else p+1)
             if op=="=":
-                if not isinstance(left,Name): raise YError("assignment target must be a name",self.peek())
-                left=Assign(left.value,right)
+                if isinstance(left,Name): left=Assign(left.value,right)
+                elif isinstance(left,Index): left=IndexAssign(left.target,left.index,right)
+                else: raise YError("assignment target must be a name or array element",self.peek())
             else: left=Binary(op,left,right)
         return left
     def prefix(self):
