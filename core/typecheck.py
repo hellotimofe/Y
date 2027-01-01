@@ -182,9 +182,7 @@ class TypeChecker:
                 if not self.compatible(left, right):
                     self.error(f"operator {op} cannot mix {left} and {right}")
                 return "bool"
-            if op == "+" and "string" in (left, right):
-                self.require(left, "string", "left operand of +")
-                self.require(right, "string", "right operand of +")
+            if op == "+" and "string" in (left, right) and left in ("string", "unknown") and right in ("string", "unknown"):
                 return "string"
             self.require(left, "int", f"left operand of {op}")
             self.require(right, "int", f"right operand of {op}")
