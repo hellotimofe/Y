@@ -11,6 +11,11 @@ import argparse
 import pathlib
 import sys
 
+# Keep AST class identity shared when the CLI runs as __main__ and the
+# semantic checker imports this module by its package name.
+if __name__ == "__main__":
+    sys.modules.setdefault("ycore", sys.modules[__name__])
+
 @dataclass(frozen=True)
 class Token:
     kind: str
