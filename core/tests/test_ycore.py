@@ -104,5 +104,29 @@ class CoreTests(unittest.TestCase):
         with self.assertRaisesRegex(YError, 'out of bounds'):
             compile_and_run('let values = [1]; print(values[2]);')
 
+    def test_struct_literal_and_field_access(self):
+        src='struct Point { x: i32, y: i32 } let p = Point { x: 4, y: 9 }; print(p.x); print(p.y);'
+        self.assertEqual(compile_and_run(src), '49')
+
+    def test_struct_field_mutation(self):
+        src='struct Point { x: i32, y: i32 } let p = Point { x: 4, y: 9 }; p.x = 12; print(p.x);'
+        self.assertEqual(compile_and_run(src), '12')
+
+    def test_struct_rejects_missing_field(self):
+        with self.assertRaisesRegex(YError, 'missing fields'):
+            compile_and_run('struct Point { x: i32, y: i32 } let p = Point { x: 4 };')
+
+    def test_struct_rejects_wrong_field_type(self):
+        with self.assertRaisesRegex(YError, "field 'x'"):
+            compile_and_run('struct Point { x: i32 } let p = Point { x: "bad" };')
+
+    def test_struct_rejects_unknown_field(self):
+        with self.assertRaisesRegex(YError, 'unknown fields'):
+            compile_and_run('struct Point { x: i32 } let p = Point { x: 1, z: 2 };')
+
+    def test_struct_rejects_unknown_field_access(self):
+        with self.assertRaisesRegex(YError, "has no field 'z'"):
+            compile_and_run('struct Point { x: i32 } let p = Point { x: 1 }; print(p.z);')
+
 if __name__ == '__main__':
     unittest.main()
