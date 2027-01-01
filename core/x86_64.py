@@ -34,7 +34,18 @@ def emit_x86_64_nasm(function: MachineFunction) -> str:
             raise X64EmitError("x86-64 prototype supports only integer/bool parameters")
 
     count = function.virtual_register_count
-    frame_size = ((count * 8 + 15) // 16) * 16
+
+    # Virtual-register homes occupy the first region below rbp. The spill pass
+    # uses negative base-less displacements; place that region below all homes
+    # so spill slots cannot alias virtual-register storage.
+    spill_extent = 0
+    for block in function.blocks:
+        for instruction in block.instructions:
+            for operand in instruction.operands:
+                if isinstance(operand, MemoryOperand) and operand.base is None and operand.index is None:
+                    if operand.displacement < 0:
+                        spill_extent = max(spill_extent, abs(operand.displacement))
+    frame_size = ((count * 8 + spill_extent + 15) // 16) * 16
     lines = ["bits 64", "default rel", f"global {function.name}", f"{function.name}:"]
     lines += ["    push rbp", "    mov rbp, rsp"]
     if frame_size:
@@ -71,7 +82,7 @@ def emit_x86_64_nasm(function: MachineFunction) -> str:
         if not parts:
             # The spill pass defines base-less displacements relative to rbp.
             if mem.displacement < 0:
-                expression = f"rbp - {abs(mem.displacement)}"
+                expression = f"rbp - {count * 8 + abs(mem.displacement)}"
             else:
                 expression = f"rbp + {mem.displacement}"
         else:
