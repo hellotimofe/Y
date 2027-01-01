@@ -129,3 +129,10 @@ The implementation remains experimental and name-based. Lexical symbol IDs, full
 The SSA verifier now checks unique definitions, ordinary-use definition-before-use, cross-block dominance, phi predecessor coverage, and availability of each phi input on its incoming edge. Negative regression tests exercise use-before-definition and undefined phi inputs.
 
 The SSA implementation remains experimental and name-based. Lexical symbol IDs, explicit unreachable-block semantics, complete type preservation, and native backend consumption remain open. Arrays and structs are outside this scalar SSA path. The earlier SSA conversion commit passed hosted CI; the verifier-hardening commits still need their own hosted run.
+
+
+### First optimization pass
+
+Added `core/optimizer.py with a conservative scalar SSA optimizer. It folds integer arithmetic supported by the pass, string concatenation, comparisons, boolean operations, and unary negation/not when operands are literal constants. It also propagates known constants within a basic block. It deliberately does not fold division, infer constants across control-flow joins, or remove instructions, so potentially side-effecting operations are preserved. Regression tests are in `core/tests/test_optimizer.py`.
+
+This is the first optimization slice, not a complete optimization pipeline. Global constant propagation, dead-code elimination, copy propagation, range analysis, and native backend integration remain open. Hosted CI must confirm the new tests before this pass is marked verified.
