@@ -197,3 +197,8 @@ Added `core/machine_lowering.py` and regression coverage. The pass lowers the su
 ### Machine phi resolution milestone
 
 Added `core/machine_phis.py` with edge-specific parallel-copy scheduling. It removes machine phi nodes, places copies on single-successor predecessor blocks, splits multi-successor edges to preserve conditional execution, and breaks parallel-copy cycles using a fresh virtual register. Tests cover simple edges, critical-edge splitting, identity copies, cycles and invalid predecessor sets. GitHub Actions run #103 passed. Run #104 also passed the full core-test and hello-example steps for the combined test commit. Spill-code insertion and target instruction selection remain outstanding.
+
+
+### Machine spill insertion milestone
+
+Added `core/machine_spills.py`. It lays out deterministic aligned frame-relative slots and rewrites spilled machine virtual-register uses/definitions into explicit abstract loads/stores. It handles spilled address base/index registers and saves incoming spilled parameters in a synthetic entry prologue, avoiding reinitialization if the original CFG entry has a backedge. The pass requires phi resolution first. GitHub Actions run #110 passed the complete core regression suite and hello example. This is abstract machine-IR spill materialization only: frame setup, physical register assignment and target instruction emission remain outstanding.
