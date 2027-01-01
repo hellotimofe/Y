@@ -93,3 +93,18 @@ The SSA optimizer also propagates constants across basic blocks to a fixed point
 ### SSA copy propagation
 
 `propagate_copies(function, source)` rewrites uses of SSA values created by simple copies to the original value. Copy chains are resolved, and a phi is treated as a copy only when all incoming values resolve to one identical SSA value. Definitions and side-effecting instructions are retained; dead-code elimination is not part of this pass.
+
+
+### SSA liveness analysis
+
+The experimental scalar SSA layer now includes edge-sensitive backwards liveness:
+
+```python
+from liveness import analyze_liveness
+
+live = analyze_liveness(cfg, optimized_ssa)
+print(live.live_in)
+print(live.live_out)
+```
+
+Phi operands are recorded as uses on their incoming predecessor edges, not as ordinary uses in the merge block. The result exposes block use/definition sets and phi definitions for later register allocation and dead-code elimination. This analysis does not itself remove instructions.
