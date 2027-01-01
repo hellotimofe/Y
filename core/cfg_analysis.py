@@ -13,10 +13,12 @@ class CFGAnalysis:
     successors: dict[int, tuple[int, ...]]
     reachable: frozenset[int]
     dominators: dict[int, frozenset[int]]
+    immediate_dominators: dict[int, int | None]
+    dominance_frontiers: dict[int, frozenset[int]]
 
 
 def analyze_cfg(function: CFGFunction) -> CFGAnalysis:
-    """Compute predecessor/successor edges, reachability, and dominator sets."""
+    """Compute graph edges, reachability, dominators, idoms, and frontiers."""
     verify_cfg_function(function)
     ids = {block.id for block in function.blocks}
     predecessors = {block_id: set() for block_id in ids}
@@ -61,9 +63,36 @@ def analyze_cfg(function: CFGFunction) -> CFGAnalysis:
                 dominators[block_id] = updated
                 changed = True
 
+    immediate_dominators: dict[int, int | None] = {function.entry: None}
+    for block_id in reachable - {function.entry}:
+        strict = dominators[block_id] - {block_id}
+        candidates = [candidate for candidate in strict
+                      if all(other == candidate or other in dominators[candidate]
+                             for other in strict)]
+        if len(candidates) != 1:
+            raise LoweringError(
+                f"could not determine immediate dominator for block {block_id}",
+                function.token,
+            )
+        immediate_dominators[block_id] = candidates[0]
+
+    frontiers = {block_id: set() for block_id in ids}
+    for block_id in reachable:
+        incoming = predecessors[block_id] & reachable
+        if len(incoming) < 2:
+            continue
+        stop = immediate_dominators[block_id]
+        for predecessor in incoming:
+            runner = predecessor
+            while runner is not None and runner != stop:
+                frontiers[runner].add(block_id)
+                runner = immediate_dominators[runner]
+
     return CFGAnalysis(
         predecessors={k: tuple(sorted(v)) for k, v in predecessors.items()},
         successors={k: tuple(sorted(v)) for k, v in successors.items()},
         reachable=frozenset(reachable),
         dominators={k: frozenset(v) for k, v in dominators.items()},
+        immediate_dominators=immediate_dominators,
+        dominance_frontiers={k: frozenset(v) for k, v in frontiers.items()},
     )
