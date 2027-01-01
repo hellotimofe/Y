@@ -1,0 +1,26 @@
+name: Y core tests
+
+on:
+  push:
+    paths:
+      - "core/**"
+      - ".github/workflows/y-core.yml"
+  pull_request:
+    paths:
+      - "core/**"
+      - ".github/workflows/y-core.yml"
+
+jobs:
+  reference-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - name: Run Y core regression tests
+        run: python -m unittest discover -s core/tests -v
+      - name: Check and execute hello example
+        run: |
+          python core/ycore.py core/examples/hello.y --check
+          test "$(python core/ycore.py core/examples/hello.y)" = "Hello, Y!"
