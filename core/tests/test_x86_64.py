@@ -4,7 +4,7 @@ import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from machine_ir import (
-    Immediate, MachineBlock, MachineFunction, MachineInstruction,
+    Immediate, MachineBlock, MachineFunction, MachineInstruction, MemoryOperand,
     MachineTerminator, VirtualRegister,
 )
 from x86_64 import X64EmitError, emit_x86_64_nasm
@@ -53,12 +53,12 @@ class X86_64EmitterTests(unittest.TestCase):
         value, pointer = VirtualRegister(0), VirtualRegister(1, "ptr")
         fn = MachineFunction("memory", (), "int", 0, (
             MachineBlock(0, (
-                MachineInstruction("load", (value, __import__("machine_ir").MemoryOperand(displacement=-8))),
-                MachineInstruction("store", (__import__("machine_ir").MemoryOperand(base=pointer), value)),
+                MachineInstruction("load", (value, MemoryOperand(displacement=-8))),
+                MachineInstruction("store", (MemoryOperand(base=pointer), value)),
             ), MachineTerminator("return", (value,))),
         ), 2)
         asm = emit_x86_64_nasm(fn)
-        self.assertIn("mov rax, [ -8]", asm)
+        self.assertIn("mov rax, [rbp - 8]", asm)
         self.assertIn("mov [r10], rax", asm)
 
     def test_rejects_string_immediate(self):
