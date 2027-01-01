@@ -52,6 +52,24 @@ class CoreTests(unittest.TestCase):
             compile_and_run('let value: i32 = "wrong";')
         self.assertEqual(caught.exception.code, "Y2001")
 
+    def test_ast_nodes_retain_start_tokens(self):
+        tree = Parser(lex('let first = 1;\\nlet second = first + 2;')).parse()
+        self.assertEqual((tree.statements[0].token.line, tree.statements[0].token.column), (1, 1))
+        self.assertEqual((tree.statements[1].token.line, tree.statements[1].token.column), (2, 1))
+        self.assertEqual((tree.statements[1].value.token.line, tree.statements[1].value.token.column), (2, 14))
+
+    def test_semantic_diagnostic_includes_source_location(self):
+        from ycore import format_diagnostic
+        source = 'let okay = 1;\\nlet broken: i32 = "not an integer";'
+        with self.assertRaises(YError) as caught:
+            compile_and_run(source)
+        self.assertEqual(caught.exception.code, "Y2001")
+        self.assertIsNotNone(caught.exception.token)
+        self.assertEqual(caught.exception.token.line, 2)
+        rendered = format_diagnostic(caught.exception, source, "semantic.y")
+        self.assertIn("semantic.y:2:", rendered)
+        self.assertIn("^", rendered)
+
 
     def test_static_type_check_accepts_valid_program(self):
         self.assertEqual(compile_and_run('fn square(x) { return x * x; } print(square(9));'), '81')
