@@ -236,8 +236,9 @@ class VM:
         elif isinstance(n,Block): self.run_block(n,Scope(s))
         elif isinstance(n,Return): raise _Return(None if n.value is None else self.eval(n.value,s))
         elif isinstance(n,If):
-            if self.eval(n.condition,s) is not True and self.eval(n.condition,s) is not False: raise YError("if condition must be bool")
-            branch=n.yes if self.eval(n.condition,s) is True else n.no
+            condition=self.eval(n.condition,s)
+            if not isinstance(condition,bool): raise YError("if condition must be bool")
+            branch=n.yes if condition else n.no
             if branch: self.run_block(branch,Scope(s))
         elif isinstance(n,While):
             while True:
