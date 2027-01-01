@@ -58,3 +58,10 @@ Do not publish speedup claims without reproducible benchmark data.
 Added `core/ycore.py`, an executable reference lexer, parser, AST, and interpreter for a deliberately restricted subset. Added regression tests in `core/tests/test_ycore.py`, a hello example, usage notes, and GitHub Actions workflow `.github/workflows/y-core.yml`.
 
 This milestone provides a concrete executable grammar path for arithmetic, strings, bindings, assignment, functions, conditionals, loops, and basic output. It is **not** the canonical typed frontend, a native compiler, or a self-hosting implementation. CI has been configured but its hosted run result must be observed before describing the tests as passing.
+
+
+## Static semantic-analysis milestone
+
+Added `core/typecheck.py` as an initial static semantic pass over the reference AST. It infers the current core's `int`, `string`, `bool`, `null`, and function types, and rejects invalid conditions, mismatched assignments/operators, incorrect function arity, returns outside functions, and loop-control statements outside loops. The CLI now runs this pass before execution, and regression coverage was expanded.
+
+This is deliberately not marked as completion of the production type system: Y still needs explicit type annotations, the full declared type model, typed AST nodes, richer diagnostics, and semantic analysis for arrays, structs, modules, and native compilation. CI is being used to verify the new pass; a commit being pushed is not itself evidence that its workflow passed.
