@@ -220,3 +220,8 @@ The x86-64 emitter reserves separate stack regions for virtual-register homes an
 ### NASM assembler integration
 
 The CI workflow now installs NASM and runs `test_nasm_integration.py`. That test compiles a Y function containing arithmetic and a control-flow merge through the full source-to-NASM pipeline, assembles the generated output with `nasm -f elf64`, and verifies a non-empty ELF64 object file is produced. GitHub Actions run #124 passed, including NASM installation, the full Python test suite (including the real assembler test), and the Hello Y check. This validates assembly syntax and object generation; it does not yet link or execute the generated object.
+
+
+### Native execution smoke test
+
+The NASM integration test now goes beyond object generation: CI appends a small freestanding Linux `_start` wrapper, assembles the generated Y function, links it with GNU `ld`, executes the resulting ELF64 program, and checks its exit status. The test calls a compiled Y function with two integer arguments and verifies the computed result (7 * 3 + 4 = 25). GitHub Actions run #126 passed the full regression suite, NASM installation, native assemble/link/execute integration test, and Hello Y check. This is a narrow Linux x86-64 smoke test, not yet a general executable driver or complete ABI/runtime.
