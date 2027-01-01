@@ -30,3 +30,6 @@ The tests are executable regression tests, not a claim of full language conforma
 ### Diagnostics
 
 The CLI uses stable diagnostic identifiers and prints a source excerpt with a caret for lexical and syntax errors when a token location is available. Semantic errors currently have the stable identifier Y2001 but no source span; precise semantic locations are pending source-span propagation through the AST.
+
+
+AST nodes now retain their starting token, and semantic diagnostics use that token to report a source file, line, column, and caret when available. This is the first source-span layer; end positions and field-level subspans remain future work.
