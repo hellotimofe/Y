@@ -173,3 +173,8 @@ Added machine_lowering.py to lower the currently supported scalar SSA subset int
 ### Machine spill insertion
 
 `machine_spills.py` materializes an explicitly supplied set of spilled virtual registers. It assigns deterministic aligned frame-relative slots, reloads spilled uses into short-lived virtual registers, stores spilled definitions, rewrites spilled base/index registers inside memory operands, and saves spilled incoming parameters in a dedicated synthetic prologue block. The result reports slot layout and aligned frame size. The target backend must still establish the frame-base convention and emit the actual loads/stores; this pass does not perform machine-register allocation itself. Resolve machine phis before running it.
+
+
+### Initial x86-64 NASM backend
+
+`x86_64.py` emits NASM Intel-syntax assembly for a deliberately restricted System V AMD64 subset. It currently uses stack homes for every virtual register (a correctness-first strategy rather than physical register allocation), supports integer/boolean constants, copies, arithmetic, comparisons, unary operations, 64-bit memory loads/stores, direct calls with up to six register arguments, CFG branches, and returns. It rejects strings, indirect calls, and unsupported argument counts. Spill frame operands are interpreted as rbp-relative. The emitter has text-level regression tests; the CI workflow does not yet assemble or execute the generated NASM. A real assembler/linker integration, runtime ABI, string representation, and optimized physical register assignment remain future work.
