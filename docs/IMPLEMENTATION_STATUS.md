@@ -155,3 +155,8 @@ Added a conservative copy-propagation pass for SSA. It resolves chains created b
 ### Edge-sensitive SSA liveness analysis
 
 Added `core/liveness.py` with backwards data-flow liveness for the scalar SSA representation. The analysis reports per-block live-in/live-out, use and definition sets, phi definitions, and predecessor-edge phi uses. Phi operands are deliberately treated as edge uses rather than ordinary uses in the destination block, which is required for correct later register allocation and dead-code elimination. Unreachable blocks receive empty liveness sets. Regression tests cover loop-carried values and branch-merge phi edges. This is analysis only; dead-code elimination and register allocation are not yet implemented.
+
+
+### Conservative SSA dead-code elimination
+
+Added `core/dce.py` with iterative dead-code elimination driven by the edge-sensitive SSA liveness analysis. It removes unused pure `let`/`store` definitions and dead phi nodes, then repeats analysis so newly unused definitions can also be removed. Calls and `eval` instructions are preserved. Division and other potentially trapping operations are conservatively retained even when their result is unused. Unreachable blocks are preserved. Regression tests cover dead chains, live values, side effects, potentially trapping division, and unused branch phis. This remains a scalar SSA optimization prototype, not a complete optimizer or native backend.
