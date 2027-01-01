@@ -55,3 +55,41 @@ class RegisterAllocationTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    def test_assigns_aligned_non_overlapping_spill_slots(self):
+        cfg, ssa = self.lower_ssa(
+            "let a = 1; let b = 2; let c = 3; let d = 4; "
+            "print(a + b + c + d);"
+        )
+        allocation = allocate_registers(cfg, ssa, register_count=1)
+        from regalloc import layout_spills
+        layout = layout_spills(allocation, stack_alignment=16)
+        self.assertEqual(len(layout.slots), len(allocation.spills))
+        self.assertEqual(layout.frame_size % 16, 0)
+        ranges = []
+        for slot in layout.slots:
+            self.assertEqual(slot.offset % slot.alignment, 0)
+            ranges.append((slot.offset - slot.size, slot.offset))
+        for index, (start, end) in enumerate(ranges):
+            for other_start, other_end in ranges[index + 1:]:
+                self.assertTrue(end <= other_start or other_end <= start)
+
+    def test_spill_layout_accepts_per_value_sizes(self):
+        cfg, ssa = self.lower_ssa(
+            "let a = 1; let b = 2; let c = 3; print(a + b + c);"
+        )
+        allocation = allocate_registers(cfg, ssa, register_count=1)
+        from regalloc import layout_spills
+        value = sorted(allocation.spills)[0]
+        layout = layout_spills(allocation, {value: (4, 4)}, stack_alignment=16)
+        slot = next(item for item in layout.slots if item.value == value)
+        self.assertEqual((slot.size, slot.alignment), (4, 4))
+        self.assertEqual(layout.frame_size % 16, 0)
+
+    def test_rejects_invalid_spill_layout(self):
+        cfg, ssa = self.lower_ssa("let a = 1; let b = 2; print(a + b);")
+        allocation = allocate_registers(cfg, ssa, register_count=1)
+        from regalloc import layout_spills
+        with self.assertRaises(ValueError):
+            layout_spills(allocation, stack_alignment=0)
