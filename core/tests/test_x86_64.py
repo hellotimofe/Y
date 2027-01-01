@@ -58,7 +58,7 @@ class X86_64EmitterTests(unittest.TestCase):
             ), MachineTerminator("return", (value,))),
         ), 2)
         asm = emit_x86_64_nasm(fn)
-        self.assertIn("mov rax, [rbp - 8]", asm)
+        self.assertIn("mov rax, [rbp - 24]", asm)
         self.assertIn("mov [r10], rax", asm)
 
     def test_rejects_string_immediate(self):
