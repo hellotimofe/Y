@@ -163,3 +163,8 @@ This is the machine-IR data model and verifier only. It is not yet populated fro
 ### SSA-to-machine lowering
 
 Added machine_lowering.py to lower the currently supported scalar SSA subset into machine IR. It maps SSA values to virtual registers, lowers constants, arithmetic, comparisons, unary operations and calls, preserves CFG terminators, and carries phi inputs into explicit MachinePhi records. Short-circuit boolean operators are deliberately rejected until they are expanded into control flow; this avoids changing their side-effect semantics. Spill insertion, phi parallel-copy resolution, target ABI lowering and machine-code emission remain future work.
+
+
+### Machine phi resolution
+
+`machine_phis.py` removes explicit machine phi nodes by scheduling edge-specific parallel copies. It inserts copies in a predecessor when the edge is unambiguous, splits multi-successor predecessor edges so copies run only on the selected edge, and uses a temporary virtual register to break copy cycles. This pass requires phi inputs to match the actual CFG predecessor set. It does not yet insert spill code or emit target instructions.
