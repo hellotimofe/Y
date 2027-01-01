@@ -68,11 +68,18 @@ def emit_x86_64_nasm(function: MachineFunction) -> str:
         if mem.index is not None:
             load(mem.index, "r11")
             parts.append(f"r11*{mem.scale}")
-        expression = " + ".join(parts)
-        if mem.displacement:
-            expression += (" + " if expression else "") + str(mem.displacement)
-        if not expression:
-            raise X64EmitError("absolute memory operands are not supported")
+        if not parts:
+            # The spill pass defines base-less displacements relative to rbp.
+            if mem.displacement < 0:
+                expression = f"rbp - {abs(mem.displacement)}"
+            else:
+                expression = f"rbp + {mem.displacement}"
+        else:
+            expression = " + ".join(parts)
+            if mem.displacement < 0:
+                expression += f" - {abs(mem.displacement)}"
+            elif mem.displacement > 0:
+                expression += f" + {mem.displacement}"
         return f"[{expression}]"
 
     for block in function.blocks:
