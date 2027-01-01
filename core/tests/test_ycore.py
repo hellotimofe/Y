@@ -63,5 +63,23 @@ class CoreTests(unittest.TestCase):
         with self.assertRaisesRegex(YError, 'inconsistent types'):
             compile_and_run('fn choose(flag) { if (flag) { return 1; } else { return "one"; } }')
 
+    def test_explicit_binding_type(self):
+        self.assertEqual(compile_and_run('let answer: i32 = 42; print(answer);'), '42')
+
+    def test_explicit_binding_type_rejects_mismatch(self):
+        with self.assertRaisesRegex(YError, 'initializer'):
+            compile_and_run('let answer: i32 = "forty-two";')
+
+    def test_typed_function_signature(self):
+        self.assertEqual(compile_and_run('fn add(a: i32, b: i32) -> i32 { return a + b; } print(add(4, 5));'), '9')
+
+    def test_typed_function_rejects_wrong_argument(self):
+        with self.assertRaisesRegex(YError, 'argument 1'):
+            compile_and_run('fn add(a: i32) -> i32 { return a; } add("4");')
+
+    def test_typed_function_rejects_wrong_return(self):
+        with self.assertRaisesRegex(YError, "return from 'count'"):
+            compile_and_run('fn count() -> i32 { return "many"; }')
+
 if __name__ == '__main__':
     unittest.main()
