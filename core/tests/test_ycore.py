@@ -1,5 +1,6 @@
 import unittest
 from ycore import compile_and_run, lex, Parser, YError
+from typecheck import check_types
 
 class CoreTests(unittest.TestCase):
     def test_arithmetic_and_precedence(self):
@@ -31,6 +32,33 @@ class CoreTests(unittest.TestCase):
     def test_syntax_error(self):
         with self.assertRaises(YError):
             Parser(lex('let = 1;')).parse()
+
+    def test_static_type_check_accepts_valid_program(self):
+        self.assertEqual(compile_and_run('fn square(x) { return x * x; } print(square(9));'), '81')
+
+    def test_static_type_check_rejects_bad_condition(self):
+        with self.assertRaisesRegex(YError, 'if condition'):
+            compile_and_run('if (1) { print("bad"); }')
+
+    def test_static_type_check_rejects_assignment_type_change(self):
+        with self.assertRaisesRegex(YError, 'assignment'):
+            compile_and_run('var count = 1; count = "one";')
+
+    def test_static_type_check_rejects_mixed_arithmetic(self):
+        with self.assertRaisesRegex(YError, 'expected int'):
+            compile_and_run('print(1 + "two");')
+
+    def test_static_type_check_rejects_return_outside_function(self):
+        with self.assertRaisesRegex(YError, 'return outside'):
+            compile_and_run('return 1;')
+
+    def test_static_type_check_rejects_break_outside_loop(self):
+        with self.assertRaisesRegex(YError, 'break outside'):
+            compile_and_run('break;')
+
+    def test_static_type_check_rejects_inconsistent_returns(self):
+        with self.assertRaisesRegex(YError, 'inconsistent types'):
+            compile_and_run('fn choose(flag) { if (flag) { return 1; } else { return "one"; } }')
 
 if __name__ == '__main__':
     unittest.main()
