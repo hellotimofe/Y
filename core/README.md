@@ -25,3 +25,8 @@ python3 -m unittest discover -s tests -v
 This is a reference interpreter and parser milestone, not a native compiler. Its semantic checker is an early type pass, not the final declared-type system. Explicit scalar annotations and typed function signatures are now parsed and checked. Optional types, modules, complete return-path analysis, native code generation, and a Y-written compiler are still unimplemented. Structs currently use dynamic reference-runtime objects; layout, ownership, constructors, and native ABI lowering remain open. Arrays currently use a reference-runtime list representation; fixed-width storage, ownership, allocation strategy, and native ABI lowering remain open. The production compiler must converge on this grammar and replace the interpreter backend with typed IR and native backends.
 
 The tests are executable regression tests, not a claim of full language conformance.
+
+
+### Diagnostics
+
+The CLI uses stable diagnostic identifiers and prints a source excerpt with a caret for lexical and syntax errors when a token location is available. Semantic errors currently have the stable identifier Y2001 but no source span; precise semantic locations are pending source-span propagation through the AST.
