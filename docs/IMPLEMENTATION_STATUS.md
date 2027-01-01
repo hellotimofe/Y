@@ -23,7 +23,7 @@ Y is complete only when all gates below are implemented and reproducibly verifie
 | Canonical typed AST | Immutable AST for all grammar forms, source spans, typed side tables | Partial / not verified end-to-end |
 | Semantic analysis | Name resolution, type checking, control-flow and return analysis | Partial |
 | Runtime and standard library | Strings, arrays, structured data, I/O, memory and error behavior | Incomplete |
-| IR | Typed, target-independent IR with verifier | Initial scalar/control-flow IR and structural verifier; arrays/structs and native lowering pending |
+| IR | Typed, target-independent IR with verifier | Initial scalar IR plus basic-block CFG lowering and verifier; arrays/structs and native lowering pending |
 | Linux backend | Full supported language lowering and executable tests | Partial |
 | Windows backend | Native Windows executable generation and Windows CI execution | Not verified |
 | Y-written compiler | Frontend, semantic analysis and codegen implemented in Y | Incomplete |
@@ -101,3 +101,10 @@ AST nodes now retain their starting token (line and column). The type checker pr
 Added `core/ir.py` with immutable IR expression, instruction, block, function, and program records. The lowering pass first runs the reference semantic checker, then lowers scalar expressions, bindings, assignment, calls, functions, returns, and structured if/while control flow. The verifier checks IR instruction shapes, operand arity, supported scalar types, duplicate function names, and loop-control placement.
 
 This is an initial target-independent representation, not a native backend or complete typed IR. Arrays and structs are deliberately rejected by this lowering slice because their storage, layout, and ABI contracts are not yet defined. The IR still needs explicit basic-block/terminator semantics, symbol IDs, complete type identity, source spans, optimization passes, and backend integration. Tests are in `core/tests/test_ir.py`.
+
+
+## Basic-block control-flow milestone
+
+Added `core/cfg.py`, which lowers the initial structured IR into explicit basic blocks with branch, jump, return, and unreachable terminators. Conditional branches, loop headers, loop exits, back-edges, `break`, and `continue` are represented with block IDs. A CFG verifier checks unique block IDs, entry existence, terminator shape, boolean branch conditions, and valid branch targets. Tests are in `core/tests/test_cfg.py`.
+
+This is a control-flow foundation, not SSA: values are still named variables and expressions, and there are no phi nodes, dominance checks, liveness analysis, register allocation, or machine-code emission. The CFG currently provides the structure needed for later optimization and backend work.
