@@ -99,13 +99,15 @@ class TypeRef(Node): name: str; suffixes: tuple[str,...] = ()
 @dataclass(frozen=True)
 class Parameter(Node): name: str; type_ref: TypeRef | None = None
 @dataclass(frozen=True)
-class TypeRef(Node): name: str; suffixes: tuple[str,...] = ()
-@dataclass(frozen=True)
-class Parameter(Node): name: str; type_ref: TypeRef | None = None
-@dataclass(frozen=True)
-class Binding(Node): name: str; mutable: bool; value: Node; type_ref: TypeRef | None = None; type_ref: TypeRef | None = None
+class Binding(Node): name: str; mutable: bool; value: Node; type_ref: TypeRef | None = None
 @dataclass(frozen=True)
 class Assign(Node): name: str; value: Node
+@dataclass(frozen=True)
+class ArrayLiteral(Node): items: tuple[Node,...]
+@dataclass(frozen=True)
+class Index(Node): target: Node; index: Node
+@dataclass(frozen=True)
+class IndexAssign(Node): target: Node; index: Node; value: Node
 @dataclass(frozen=True)
 class Block(Node): statements: tuple[Node,...]
 @dataclass(frozen=True)
@@ -152,15 +154,6 @@ class Parser:
             elif self.accept("?"): suffixes.append("?")
             else: break
         return TypeRef(name,tuple(suffixes))
-    def type_ref(self):
-        name=self.expect("IDENT").value
-        suffixes=[]
-        while True:
-            if self.accept("["):
-                self.expect("]"); suffixes.append("[]")
-            elif self.accept("?"): suffixes.append("?")
-            else: break
-        return TypeRef(name,tuple(suffixes))
     def statement(self):
         k=self.peek().kind
         if k in ("LET","VAR"):
@@ -195,8 +188,10 @@ class Parser:
         if k=="{": return self.block()
         e=self.expr()
         if self.accept("="):
-            if not isinstance(e,Name): raise YError("assignment target must be a variable",self.peek())
-            v=self.expr(); self.expect(";"); return Assign(e.value,v)
+            v=self.expr(); self.expect(";")
+            if isinstance(e,Name): return Assign(e.value,v)
+            if isinstance(e,Index): return IndexAssign(e.target,e.index,v)
+            raise YError("assignment target must be a variable or array element",self.peek())
         self.expect(";"); return ExprStmt(e)
     def expr(self,minp=1):
         left=self.prefix()
@@ -216,6 +211,14 @@ class Parser:
         elif k=="FALSE": x=Literal(False)
         elif k=="NULL": x=Literal(None)
         elif k=="IDENT": x=Name(t.value)
+        elif k=="[":
+            items=[]
+            if self.peek().kind!="]":
+                items.append(self.expr())
+                while self.accept(","):
+                    if self.peek().kind=="]": break
+                    items.append(self.expr())
+            self.expect("]"); x=ArrayLiteral(tuple(items))
         elif k in ("!","-"): x=Unary(k,self.expr(8))
         elif k=="(": x=self.expr(); self.expect(")")
         else: raise YError(f"expected expression, got {k}",t)
@@ -226,6 +229,8 @@ class Parser:
                     args.append(self.expr())
                     while self.accept(","): args.append(self.expr())
                 self.expect(")"); x=Call(x,tuple(args))
+            elif self.accept("["):
+                index=self.expr(); self.expect("]"); x=Index(x,index)
             else: break
         return x
 
@@ -319,6 +324,20 @@ class VM:
             if n.op in ("==","!="): return a==b if n.op=="==" else a!=b
             if type(a) is not type(b) or type(a) not in (int,str): raise YError(f"invalid operands for {n.op}")
             return {"<":a<b,"<=":a<=b,">":a>b,">=":a>=b}[n.op]
+        if isinstance(n,ArrayLiteral):
+            return [self.eval(item,s) for item in n.items]
+        if isinstance(n,Index):
+            target=self.eval(n.target,s); index=self.eval(n.index,s)
+            if not isinstance(target,list): raise YError("indexing requires an array")
+            if type(index) is not int: raise YError("array index must be an integer")
+            if index < 0 or index >= len(target): raise YError(f"array index {index} out of bounds for length {len(target)}")
+            return target[index]
+        if isinstance(n,IndexAssign):
+            target=self.eval(n.target,s); index=self.eval(n.index,s); value=self.eval(n.value,s)
+            if not isinstance(target,list): raise YError("indexed assignment requires an array")
+            if type(index) is not int: raise YError("array index must be an integer")
+            if index < 0 or index >= len(target): raise YError(f"array index {index} out of bounds for length {len(target)}")
+            target[index]=value; return value
         if isinstance(n,Call):
             f=self.eval(n.callee,s)
             if not callable(f): raise YError("value is not callable")
