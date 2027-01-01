@@ -95,7 +95,11 @@ class Binary(Node): op: str; left: Node; right: Node
 @dataclass(frozen=True)
 class Call(Node): callee: Node; args: tuple[Node,...]
 @dataclass(frozen=True)
-class Binding(Node): name: str; mutable: bool; value: Node
+class TypeRef(Node): name: str; suffixes: tuple[str,...] = ()
+@dataclass(frozen=True)
+class Parameter(Node): name: str; type_ref: TypeRef | None = None
+@dataclass(frozen=True)
+class Binding(Node): name: str; mutable: bool; value: Node; type_ref: TypeRef | None = None
 @dataclass(frozen=True)
 class Assign(Node): name: str; value: Node
 @dataclass(frozen=True)
@@ -105,7 +109,7 @@ class If(Node): condition: Node; yes: Block; no: Block | None
 @dataclass(frozen=True)
 class While(Node): condition: Node; body: Block
 @dataclass(frozen=True)
-class Function(Node): name: str; params: tuple[str,...]; body: Block
+class Function(Node): name: str; params: tuple[Parameter,...]; body: Block; return_type: TypeRef | None = None
 @dataclass(frozen=True)
 class Return(Node): value: Node | None
 @dataclass(frozen=True)
@@ -135,18 +139,35 @@ class Parser:
         self.expect("{"); xs=[]
         while self.peek().kind not in ("}","EOF"): xs.append(self.statement())
         self.expect("}"); return Block(tuple(xs))
+    def type_ref(self):
+        name=self.expect("IDENT").value
+        suffixes=[]
+        while True:
+            if self.accept("["):
+                self.expect("]"); suffixes.append("[]")
+            elif self.accept("?"): suffixes.append("?")
+            else: break
+        return TypeRef(name,tuple(suffixes))
     def statement(self):
         k=self.peek().kind
         if k in ("LET","VAR"):
             mutable=self.take().kind=="VAR"; name=self.expect("IDENT").value
+            annotation=self.type_ref() if self.accept(":") else None
             self.expect("="); value=self.expr(); self.expect(";")
-            return Binding(name,mutable,value)
+            return Binding(name,mutable,value,annotation)
         if k=="FN":
             self.take(); name=self.expect("IDENT").value; self.expect("("); ps=[]
             if self.peek().kind!=")":
-                ps.append(self.expect("IDENT").value)
-                while self.accept(","): ps.append(self.expect("IDENT").value)
-            self.expect(")"); body=self.block(); return Function(name,tuple(ps),body)
+                pname=self.expect("IDENT").value
+                ptype=self.type_ref() if self.accept(":") else None
+                ps.append(Parameter(pname,ptype))
+                while self.accept(","):
+                    pname=self.expect("IDENT").value
+                    ptype=self.type_ref() if self.accept(":") else None
+                    ps.append(Parameter(pname,ptype))
+            self.expect(")")
+            result=self.type_ref() if self.accept("->") else None
+            body=self.block(); return Function(name,tuple(ps),body,result)
         if k=="RETURN":
             self.take(); v=None if self.peek().kind==";" else self.expr(); self.expect(";"); return Return(v)
         if k=="IF":
@@ -220,7 +241,7 @@ class YFunction:
     def __call__(self,args):
         if len(args)!=len(self.node.params): raise YError(f"{self.node.name} expects {len(self.node.params)} arguments, got {len(args)}")
         s=Scope(self.closure)
-        for n,v in zip(self.node.params,args): s.define(n,v,False)
+        for p,v in zip(self.node.params,args): s.define(p.name,v,False)
         try: self.vm.run_block(self.node.body,s)
         except _Return as r: return r.value
         return None
