@@ -4,7 +4,7 @@ import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from machine_ir import (
-    MachineBlock, MachineFunction, MachineInstruction, MachineTerminator,
+    Immediate, MachineBlock, MachineFunction, MachineInstruction, MachineTerminator,
     MemoryOperand, VirtualRegister, verify_machine_function,
 )
 from machine_spills import insert_machine_spills
@@ -15,7 +15,7 @@ class MachineSpillInsertionTests(unittest.TestCase):
         value, result = VirtualRegister(0), VirtualRegister(1)
         fn = MachineFunction("spill", (), "int", 0, (
             MachineBlock(0, (
-                MachineInstruction("const", (value, __import__("machine_ir").Immediate(4, "int"))),
+                MachineInstruction("const", (value, Immediate(4, "int"))),
                 MachineInstruction("add", (result, value, value)),
             ), MachineTerminator("return", (result,))),
         ), 2)
@@ -38,10 +38,13 @@ class MachineSpillInsertionTests(unittest.TestCase):
             MachineBlock(0, (), MachineTerminator("return", (param,))),
         ), 1)
         out = insert_machine_spills(fn, {param})
-        block = out.function.blocks[0]
-        self.assertEqual(block.instructions[0].opcode, "store")
-        self.assertEqual(block.terminator.operands[0].id, 1)
-        self.assertEqual(block.instructions[1].opcode, "load")
+        prologue = next(block for block in out.function.blocks
+                        if block.id == out.function.entry)
+        body = next(block for block in out.function.blocks if block.id == 0)
+        self.assertEqual(prologue.instructions[0].opcode, "store")
+        self.assertEqual(prologue.terminator.targets, (0,))
+        self.assertEqual(body.terminator.operands[0].id, 1)
+        self.assertEqual(body.instructions[0].opcode, "load")
 
     def test_rewrites_spilled_memory_address_registers(self):
         base, result = VirtualRegister(0, "ptr"), VirtualRegister(1)
