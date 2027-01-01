@@ -13,7 +13,7 @@ from ssa import SSAValue, verify_ssa_function
 
 _BINARY = {
     "+": "concat", "-": "sub", "*": "mul", "/": "div", "%": "mod",
-    "&&": "and", "||": "or", "==": "eq", "!=": "ne",
+    "==": "eq", "!=": "ne",
     "<": "lt", "<=": "le", ">": "gt", ">=": "ge",
 }
 
@@ -103,6 +103,11 @@ def lower_ssa_to_machine(source, function) -> MachineFunction:
             return target
         if expr.op.startswith("binary:"):
             operator = expr.op.removeprefix("binary:")
+            if operator in {"&&", "||"}:
+                raise MachineIRError(
+                    "short-circuit boolean operators require CFG expansion before machine lowering",
+                    expr.token,
+                )
             opcode = _BINARY.get(operator)
             if operator == "+" and typ == "int":
                 opcode = "add"
