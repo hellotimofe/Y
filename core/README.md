@@ -16,12 +16,12 @@ python3 -m unittest discover -s tests -v
 - `let` / `var`, assignment, lexical scopes
 - arithmetic, comparisons, boolean operators with short-circuiting
 - functions, calls, return, if/else, while, break and continue
-- a built-in `print(...)`
+- homogeneous array literals, `T[]` annotations, indexed reads, and indexed element mutation (including bounds checks)\n- a built-in `print(...)`
 - a static semantic checker for inferred and explicitly declared `i32`, `i64`, `u8`, `str`, `bool`, and `void` types
 - compile-time checks for condition types, operator operands, assignment consistency, function arity, return placement, and loop-control placement
 
 ## Explicit limitations
 
-This is a reference interpreter and parser milestone, not a native compiler. Its semantic checker is an early type pass, not the final declared-type system. Explicit scalar annotations and typed function signatures are now parsed and checked. Array/optional types, structs, modules, complete return-path analysis, native code generation, and a Y-written compiler are still unimplemented. The production compiler must converge on this grammar and replace the interpreter backend with typed IR and native backends.
+This is a reference interpreter and parser milestone, not a native compiler. Its semantic checker is an early type pass, not the final declared-type system. Explicit scalar annotations and typed function signatures are now parsed and checked. Optional types, structs, modules, complete return-path analysis, native code generation, and a Y-written compiler are still unimplemented. Arrays currently use a reference-runtime list representation; fixed-width storage, ownership, allocation strategy, and native ABI lowering remain open. The production compiler must converge on this grammar and replace the interpreter backend with typed IR and native backends.
 
 The tests are executable regression tests, not a claim of full language conformance.
