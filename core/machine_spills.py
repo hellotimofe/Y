@@ -160,20 +160,24 @@ def insert_machine_spills(
             terminator=replace(term, operands=term_operands),
         ))
 
-    # Incoming spilled parameters must be saved before any body instruction.
-    entry_index = next(i for i, block in enumerate(rewritten_blocks)
-                       if block.id == function.entry)
-    entry = rewritten_blocks[entry_index]
+    # Incoming spilled parameters are saved in a synthetic prologue block.
+    # This keeps their incoming values available even if the original CFG entry
+    # has a backedge and is executed again.
     parameter_stores = tuple(
         MachineInstruction("store", (slot_by_reg[param], param))
         for param in function.params if param in spilled
     )
-    rewritten_blocks[entry_index] = replace(
-        entry, instructions=parameter_stores + entry.instructions
-    )
+    result_entry = function.entry
+    if parameter_stores:
+        prologue_id = max(block.id for block in rewritten_blocks) + 1
+        rewritten_blocks.append(__import__("machine_ir").MachineBlock(
+            prologue_id, parameter_stores,
+            __import__("machine_ir").MachineTerminator("jump", (), (function.entry,))
+        ))
+        result_entry = prologue_id
 
     result_function = replace(
-        function, blocks=tuple(rewritten_blocks), virtual_register_count=next_id
+        function, entry=result_entry, blocks=tuple(rewritten_blocks), virtual_register_count=next_id
     )
     verify_machine_function(result_function)
     return MachineSpillResult(
