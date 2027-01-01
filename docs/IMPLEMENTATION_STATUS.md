@@ -165,3 +165,10 @@ Added `core/dce.py` with iterative dead-code elimination driven by the edge-sens
 ### Combined scalar SSA optimization pipeline
 
 Added `optimize_pipeline(function, source, max_iterations=8)` to run constant folding/propagation, SSA copy propagation, and conservative dead-code elimination repeatedly until the SSA function stabilizes or the iteration bound is reached. The pipeline verifies SSA at each pass boundary through the individual passes and before returning. It is an initial scalar pipeline; it does not yet include inlining, loop optimizations, register allocation, or native code generation.
+
+
+### Target-independent SSA register allocation
+
+Added `core/regalloc.py` with a deterministic greedy graph-colouring allocator over the scalar SSA representation. It builds an interference graph from block live-in/live-out sets and instruction program points, accounting for phi results at block entry and phi inputs through edge-sensitive liveness. The allocator assigns abstract register numbers within a caller-supplied register budget and reports values that cannot be coloured as spills.
+
+This is an allocation analysis milestone only: spill locations, spill loads/stores, target-specific register constraints, calling conventions, register classes, and machine instruction selection are not implemented. The current greedy colouring is a simple deterministic baseline, not an optimal allocator. Regression tests cover ordinary live values, constrained register budgets, branch phi values, and invalid budgets. Hosted CI status must be checked separately before marking the tests verified.
