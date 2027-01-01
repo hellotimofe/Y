@@ -158,3 +158,8 @@ The layout supports per-value (size, alignment) overrides. Offsets are abstract 
 Added machine_ir.py as a target-independent machine-level representation with typed virtual registers, typed immediates, abstract memory operands, explicit instructions, basic blocks, and branch/return terminators. verify_machine_function() validates operand kinds, instruction arity, register ranges, memory addressing constraints, terminator shapes, and control-flow targets.
 
 This is the machine-IR data model and verifier only. It is not yet populated from SSA, does not rewrite spills into loads/stores, and does not select or encode x86-64 instructions. Regression tests are in tests/test_machine_ir.py.
+
+
+### SSA-to-machine lowering
+
+Added machine_lowering.py to lower the currently supported scalar SSA subset into machine IR. It maps SSA values to virtual registers, lowers constants, arithmetic, comparisons, unary operations and calls, preserves CFG terminators, and carries phi inputs into explicit MachinePhi records. Short-circuit boolean operators are deliberately rejected until they are expanded into control flow; this avoids changing their side-effect semantics. Spill insertion, phi parallel-copy resolution, target ABI lowering and machine-code emission remain future work.
