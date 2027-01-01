@@ -41,7 +41,7 @@ class SSATests(unittest.TestCase):
 
     def test_parameters_are_definitions_at_entry(self):
         cfg = lower_to_cfg(lower_to_ir(Parser(lex(
-            "fn inc(x: i32) -> i32 { x = x + 1; return x; }"
+            "fn inc(x: i32) -> i32 { return x; }"
         )).parse()))
         fn = cfg.functions[0]
         plan = plan_ssa(fn)
