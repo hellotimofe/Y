@@ -48,3 +48,7 @@ When adding a feature, include:
 ## License
 
 No license has been selected. Until a license is added, do not assume the code is available for unrestricted reuse.
+
+## Current engineering baseline
+
+The working core language contract is documented in [`spec/Y_LANGUAGE_SPEC.md`](spec/Y_LANGUAGE_SPEC.md). The implementation status and evidence required before calling Y complete are tracked in [`docs/IMPLEMENTATION_STATUS.md`](docs/IMPLEMENTATION_STATUS.md). These documents define the target; they do not imply that unimplemented features are already supported.
