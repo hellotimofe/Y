@@ -139,3 +139,8 @@ This is the first optimization slice, not a complete optimization pipeline. Glob
 
 
 The initial optimizer regression suite passed in GitHub Actions run 53201839488 (commit `522680a`). This verifies the current tests for arithmetic folding, local constant propagation, boolean branch-condition folding, and preservation of side-effecting instructions. It does not establish full optimizer correctness or language-wide optimization coverage.
+
+
+### Cross-block SSA constant propagation
+
+The scalar optimizer now discovers constants across basic blocks by iterating SSA definitions to a fixed point. It propagates constants through a phi only when every incoming edge is already known to carry the same typed literal. This supports constant values at branch joins while conservatively leaving unknown and loop-carried values unchanged. All instructions remain in place, so this milestone does not add dead-code elimination or remove side effects. Regression coverage includes a branch merge whose two paths assign the same value.
