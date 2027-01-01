@@ -1,4 +1,5 @@
 import pathlib
+from dataclasses import replace
 import sys
 import unittest
 
@@ -85,6 +86,42 @@ class SSATests(unittest.TestCase):
                       if block.terminator.op == "branch")
         self.assertEqual(len(header.phis), 1)
         self.assertEqual(len(header.phis[0].incoming), 2)
+
+
+    def test_ssa_verifier_rejects_use_before_definition(self):
+        fn = self.lower_entry("var x = 1; x = x + 1; print(x);")
+        converted = convert_to_ssa(fn)
+        block = converted.blocks[0]
+        reordered = replace(block, instructions=tuple(reversed(block.instructions)))
+        malformed = replace(
+            converted,
+            blocks=tuple(reordered if item.id == block.id else item
+                         for item in converted.blocks),
+        )
+        with self.assertRaisesRegex(LoweringError, "used before its definition"):
+            from ssa import verify_ssa_function
+            verify_ssa_function(fn, malformed)
+
+    def test_ssa_verifier_rejects_undefined_phi_input(self):
+        fn = self.lower_entry(
+            "var x = 0; if (true) { x = 1; } else { x = 2; } print(x);"
+        )
+        converted = convert_to_ssa(fn)
+        target = next(block for block in converted.blocks if block.phis)
+        phi = target.phis[0]
+        bad_phi = replace(
+            phi,
+            incoming=((pred, SSAValue("x", 999)) for pred, _ in phi.incoming),
+        )
+        bad_block = replace(target, phis=(bad_phi,))
+        malformed = replace(
+            converted,
+            blocks=tuple(bad_block if item.id == target.id else item
+                         for item in converted.blocks),
+        )
+        with self.assertRaisesRegex(LoweringError, "undefined value"):
+            from ssa import verify_ssa_function
+            verify_ssa_function(fn, malformed)
 
 
 if __name__ == "__main__":
