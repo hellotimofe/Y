@@ -1,0 +1,53 @@
+# Y Implementation Status
+
+**Baseline:** retained Y v7.7 source snapshot, indexed in `docs/SOURCE_INDEX.md`.
+**Status:** experimental; not complete or fully self-hosting.
+
+## Verified project facts
+
+The repository history records a v7.7 archive integrity manifest and a fresh verification record. The retained archive is a separate artifact; the Git repository currently contains the source index and project documentation rather than all 214 extracted archive files as ordinary Git text files.
+
+The source index identifies these modules in the retained archive:
+- `frontend.py`, `typed_frontend.py`, `semantic.py`, `ast_model.py`
+- `ir_backend.py`, `native_backend.py`, `unified_backend.py`, `yc.py`
+- `y-elf64.py`, `y-elf64-flow.py`
+- `bootstrap/`, `tests/`, `examples/`, `assembly/`, `editor/vscode-y/`, `os/`
+
+## Completion gates
+
+Y is complete only when all gates below are implemented and reproducibly verified. A documentation milestone is not an implementation milestone.
+
+| Gate | Required evidence | Current status |
+|---|---|---|
+| One grammar | Grammar-driven parser and positive/negative tests for every production | Not verified |
+| Canonical typed AST | Immutable AST for all grammar forms, source spans, typed side tables | Partial / not verified end-to-end |
+| Semantic analysis | Name resolution, type checking, control-flow and return analysis | Partial |
+| Runtime and standard library | Strings, arrays, structured data, I/O, memory and error behavior | Incomplete |
+| IR | Typed, target-independent IR with verifier | Incomplete |
+| Linux backend | Full supported language lowering and executable tests | Partial |
+| Windows backend | Native Windows executable generation and Windows CI execution | Not verified |
+| Y-written compiler | Frontend, semantic analysis and codegen implemented in Y | Incomplete |
+| Bootstrap | Reproducible stage0 → stage1 → stage2 with identical outputs | Restricted subset only |
+| Direct machine code | General backend without GCC for the supported language | Incomplete |
+| Release quality | Fuzzing, diagnostics, docs, packaging, compatibility and performance suite | Incomplete |
+
+## Required next engineering sequence
+
+1. Recover and check in the exact v7.7 source snapshot (or a verified source-only extraction) so implementation work is against the real compiler rather than reconstructed guesses.
+2. Make the canonical AST the sole frontend/backend contract. Add an AST schema version and round-trip serialization tests.
+3. Finish parser coverage against the working grammar in `spec/Y_LANGUAGE_SPEC.md`.
+4. Move all type and symbol resolution into one semantic pass; add stable diagnostic codes and negative tests.
+5. Add a typed IR verifier before any backend runs.
+6. Implement strings and arrays in the runtime and every backend that advertises them.
+7. Expand Y bootstrap stages in dependency order: lexer, parser, AST, semantic analysis, IR, backend.
+8. Verify Linux and Windows independently, then publish feature-by-feature conformance reports.
+9. Only claim self-hosting after the Y-written compiler builds itself in at least two consecutive clean stages and generated outputs are reproducible.
+
+## Performance and development throughput
+
+Measure compiler throughput and language runtime performance separately:
+- compiler throughput: clean build time, incremental rebuild time, test-suite time, and time to implement a feature;
+- runtime performance: compile identical workloads with equivalent optimization settings and compare output correctness before timing;
+- track median and p95 across repeated runs, with host/toolchain details.
+
+Do not publish speedup claims without reproducible benchmark data.
