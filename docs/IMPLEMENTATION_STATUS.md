@@ -136,3 +136,6 @@ The SSA implementation remains experimental and name-based. Lexical symbol IDs, 
 Added `core/optimizer.py with a conservative scalar SSA optimizer. It folds integer arithmetic supported by the pass, string concatenation, comparisons, boolean operations, and unary negation/not when operands are literal constants. It also propagates known constants within a basic block. It deliberately does not fold division, infer constants across control-flow joins, or remove instructions, so potentially side-effecting operations are preserved. Regression tests are in `core/tests/test_optimizer.py`.
 
 This is the first optimization slice, not a complete optimization pipeline. Global constant propagation, dead-code elimination, copy propagation, range analysis, and native backend integration remain open. Hosted CI must confirm the new tests before this pass is marked verified.
+
+
+The initial optimizer regression suite passed in GitHub Actions run 53201839488 (commit `522680a`). This verifies the current tests for arithmetic folding, local constant propagation, boolean branch-condition folding, and preservation of side-effecting instructions. It does not establish full optimizer correctness or language-wide optimization coverage.
