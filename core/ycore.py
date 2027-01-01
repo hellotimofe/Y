@@ -24,12 +24,28 @@ class Token:
     column: int
 
 class YError(Exception):
-    def __init__(self, message: str, token: Token | None = None):
-        self.message, self.token = message, token
+    """A user-facing compiler error with a stable diagnostic identifier."""
+    def __init__(self, message: str, token: Token | None = None, code: str = "Y0001"):
+        self.message, self.token, self.code = message, token, code
         if token:
             super().__init__(f"{token.line}:{token.column}: {message}")
         else:
             super().__init__(message)
+
+
+def format_diagnostic(error: YError, source: str, filename: str = "<source>") -> str:
+    """Render a compact, caret-based diagnostic when a token location is known."""
+    header = f"y[{error.code}]: {error.message}"
+    token = error.token
+    if token is None:
+        return header
+    lines = source.splitlines()
+    if token.line < 1 or token.line > len(lines):
+        return f"{header}\\n --> {filename}:{token.line}:{token.column}"
+    line_text = lines[token.line - 1]
+    return (f"{header}\\n --> {filename}:{token.line}:{token.column}\\n"
+            f"  |\\n{token.line:>2} | {line_text}\\n"
+            f"  | {' ' * max(0, token.column - 1)}^")
 
 KEYWORDS = {"struct","let","var","fn","return","if","else","while","break","continue","true","false","null"}
 MULTI = ("==","!=","<=",">=","&&","||","->")
@@ -410,8 +426,11 @@ def main(argv=None):
         from typecheck import check_types
         check_types(tree)
         if not ns.check: sys.stdout.write(VM().run(tree))
-    except (OSError,YError) as e:
-        print(f"y: {e}",file=sys.stderr); return 1
+    except OSError as e:
+        print(f"y[Y0002]: {e}",file=sys.stderr); return 1
+    except YError as e:
+        print(format_diagnostic(e, source if "source" in locals() else "", ns.file),file=sys.stderr)
+        return 1
     return 0
 
 if __name__=="__main__": raise SystemExit(main())
