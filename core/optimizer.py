@@ -72,25 +72,54 @@ def _substitute(expr: IRExpr, constants: dict[SSAValue, IRExpr]) -> IRExpr:
 
 
 def optimize_ssa(function: SSAFunction, source) -> SSAFunction:
-    """Fold scalar constants and propagate them within each basic block.
+    """Fold constants and propagate them across SSA blocks to a fixed point.
 
-    The pass is deliberately block-local: it does not infer values across
-    control-flow joins or loop back-edges. All original instructions remain.
+    SSA values are immutable, so a constant discovered at a definition is safe
+    to substitute at dominated uses and on phi edges. A phi is constant only
+    when every incoming value is already known and all values are identical.
+    Cyclic/loop-carried phis without a proof remain unknown. Instructions are
+    retained, including all operations that may have side effects.
     """
     verify_ssa_function(source, function)
+    constants: dict[SSAValue, IRExpr] = {}
+
+    def same_constant(left: IRExpr, right: IRExpr) -> bool:
+        return (left.op == "const" and right.op == "const"
+                and left.type_name == right.type_name
+                and type(left.value) is type(right.value)
+                and left.value == right.value)
+
+    # Monotone discovery: each SSA definition can acquire a constant once.
+    # Revisit blocks because a predecessor or phi may become known later.
+    changed = True
+    while changed:
+        changed = False
+        for block in function.blocks:
+            for phi in block.phis:
+                values = [constants.get(value) for _, value in phi.incoming]
+                if values and all(value is not None for value in values):
+                    first = values[0]
+                    if all(same_constant(first, value) for value in values[1:]):
+                        if phi.result not in constants:
+                            constants[phi.result] = first
+                            changed = True
+            for instruction in block.instructions:
+                if instruction.result is None or instruction.op not in {"let", "store"}:
+                    continue
+                if not instruction.exprs:
+                    continue
+                expression = _fold(_substitute(instruction.exprs[0], constants))
+                if expression.op == "const" and instruction.result not in constants:
+                    constants[instruction.result] = expression
+                    changed = True
+
     optimized_blocks = []
     for block in function.blocks:
-        constants: dict[SSAValue, IRExpr] = {}
         instructions = []
         for instruction in block.instructions:
             expressions = tuple(_fold(_substitute(expr, constants))
                                 for expr in instruction.exprs)
-            updated = replace(instruction, exprs=expressions)
-            instructions.append(updated)
-            if instruction.result is not None:
-                constants.pop(instruction.result, None)
-                if instruction.op in {"let", "store"} and expressions and expressions[0].op == "const":
-                    constants[instruction.result] = expressions[0]
+            instructions.append(replace(instruction, exprs=expressions))
         terminator = replace(
             block.terminator,
             operands=tuple(_fold(_substitute(expr, constants))
