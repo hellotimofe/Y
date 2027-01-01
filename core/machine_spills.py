@@ -4,7 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 
 from machine_ir import (
-    MachineFunction, MachineInstruction, MemoryOperand, VirtualRegister,
+    MachineBlock, MachineFunction, MachineInstruction, MachineTerminator, MemoryOperand, VirtualRegister,
     verify_machine_function,
 )
 
@@ -170,9 +170,9 @@ def insert_machine_spills(
     result_entry = function.entry
     if parameter_stores:
         prologue_id = max(block.id for block in rewritten_blocks) + 1
-        rewritten_blocks.append(__import__("machine_ir").MachineBlock(
+        rewritten_blocks.append(MachineBlock(
             prologue_id, parameter_stores,
-            __import__("machine_ir").MachineTerminator("jump", (), (function.entry,))
+            MachineTerminator("jump", (), (function.entry,))
         ))
         result_entry = prologue_id
 
