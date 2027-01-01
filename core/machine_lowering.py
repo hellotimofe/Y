@@ -38,17 +38,31 @@ def lower_ssa_to_machine(source, function) -> MachineFunction:
     for value, typ in function.params:
         value_types[value] = _machine_type(typ)
     for block in function.blocks:
-        for phi in block.phis:
-            value_types[phi.result] = _machine_type(
-                next((typ for candidate, typ in function.params if candidate == phi.result),
-                     _find_value_type(phi.result, block, function))
-            )
         for instruction in block.instructions:
             if instruction.result is not None:
                 if instruction.exprs:
                     value_types[instruction.result] = _machine_type(instruction.exprs[0].type_name)
                 else:
                     value_types[instruction.result] = "int"
+
+    # Resolve phi types from incoming definitions without depending on edge order.
+    pending = [phi for block in function.blocks for phi in block.phis]
+    while pending:
+        remaining = []
+        progress = False
+        for phi in pending:
+            known_types = {value_types[value] for _, value in phi.incoming
+                           if value in value_types}
+            if len(known_types) > 1:
+                raise MachineIRError("phi inputs have inconsistent machine types")
+            if known_types:
+                value_types[phi.result] = known_types.pop()
+                progress = True
+            else:
+                remaining.append(phi)
+        if not progress:
+            raise MachineIRError("cannot resolve machine type for cyclic or undefined phi")
+        pending = remaining
 
     ordered_values = sorted(value_types)
     registers = {value: VirtualRegister(index, value_types[value])
@@ -90,6 +104,8 @@ def lower_ssa_to_machine(source, function) -> MachineFunction:
         if expr.op.startswith("binary:"):
             operator = expr.op.removeprefix("binary:")
             opcode = _BINARY.get(operator)
+            if operator == "+" and typ == "int":
+                opcode = "add"
             if opcode is None:
                 raise MachineIRError(f"unsupported binary operator '{operator}'", expr.token)
             left = expression(expr.args[0], output)
@@ -157,20 +173,3 @@ def lower_ssa_to_machine(source, function) -> MachineFunction:
     verify_machine_function(result)
     return result
 
-
-def _find_value_type(value: SSAValue, block, function) -> str:
-    """Find a phi's type from its incoming definitions."""
-    for candidate in block.phis:
-        if candidate.result == value and candidate.incoming:
-            incoming = candidate.incoming[0][1]
-            for param, typ in function.params:
-                if param == incoming:
-                    return typ
-            for other_block in function.blocks:
-                for phi in other_block.phis:
-                    if phi.result == incoming:
-                        return _find_value_type(incoming, other_block, function)
-                for instruction in other_block.instructions:
-                    if instruction.result == incoming and instruction.exprs:
-                        return instruction.exprs[0].type_name
-    raise MachineIRError(f"cannot determine type for SSA value {value.name}.{value.version}")
