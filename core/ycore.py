@@ -298,6 +298,8 @@ def main(argv=None):
     try:
         source=pathlib.Path(ns.file).read_text(encoding="utf-8")
         tree=Parser(lex(source)).parse()
+        from typecheck import check_types
+        check_types(tree)
         if not ns.check: sys.stdout.write(VM().run(tree))
     except (OSError,YError) as e:
         print(f"y: {e}",file=sys.stderr); return 1
