@@ -40,6 +40,36 @@ def _definitions(function: CFGFunction) -> dict[str, set[int]]:
 def plan_ssa(function: CFGFunction) -> SSAPlan:
     """Place phi nodes using iterated dominance frontiers (Cytron algorithm)."""
     verify_cfg_function(function)
+    analysis = analyze_cfg(function)
+    definitions = _definitions(function)
+    placed: dict[int, set[str]] = {block.id: set() for block in function.blocks}
+
+    for variable in sorted(definitions):
+        work = list(sorted(definitions[variable]))
+        visited = set(work)
+        while work:
+            defining_block = work.pop()
+            for frontier_block in sorted(analysis.dominance_frontiers[defining_block]):
+                if frontier_block not in analysis.reachable:
+                    continue
+                if variable in placed[frontier_block]:
+                    continue
+                placed[frontier_block].add(variable)
+                if frontier_block not in visited:
+                    visited.add(frontier_block)
+                    work.append(frontier_block)
+
+    return SSAPlan(
+        definition_blocks={name: frozenset(blocks)
+                           for name, blocks in sorted(definitions.items())},
+        phi_nodes={block_id: tuple(sorted(names))
+                   for block_id, names in sorted(placed.items()) if names},
+    )
+
+
+def verify_ssa_plan(function: CFGFunction, plan: SSAPlan) -> None:
+    """Validate that planned phi nodes match the iterated-frontier algorithm."""
+    verify_cfg_function(function)
     expected = plan_ssa(function)
     if plan.definition_blocks != expected.definition_blocks:
         raise LoweringError("SSA plan definition sites do not match the CFG",
