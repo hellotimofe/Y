@@ -10,7 +10,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from ycore import (
-    Assign, Binary, Binding, Block, Break, Call, Continue, ExprStmt, Field,
+    ArrayLiteral, Assign, Binary, Binding, Block, Break, Call, Continue, ExprStmt, Field,
     FieldAssign, Function, If, Index, IndexAssign, Literal, Name, Node,
     Return, StructDecl, StructLiteral, Unary, While, YError,
 )
