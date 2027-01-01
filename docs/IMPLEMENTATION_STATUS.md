@@ -180,3 +180,10 @@ Register-allocation regression tests initially exposed a gap: blocks containing 
 ### Spill-slot layout planning
 
 Extended the experimental register allocator with `layout_spills()`, which assigns deterministic, aligned, non-overlapping stack-frame slots to values classified as spills. It supports per-value size/alignment overrides and rounds the total frame allocation to a requested stack alignment. Offsets are abstract frame-base offsets. This does not yet generate spill loads/stores, rewrite SSA instructions, or implement a target ABI, stack-frame prologue/epilogue, or machine code.
+
+
+### Target-independent machine IR foundation
+
+Added core/machine_ir.py with explicit virtual-register, immediate, memory, instruction, block, and terminator records. Its verifier checks register bounds and types, supported instruction forms and arities, memory operand constraints, branch conditions, and CFG target validity. Tests are in core/tests/test_machine_ir.py.
+
+This is a typed representation foundation, not yet an SSA-to-machine lowering pass or native backend. The next steps are SSA expression/instruction selection into this IR, explicit phi parallel-copy resolution, spill load/store insertion using the existing spill layout, and then target-specific x86-64 lowering and ABI handling.
