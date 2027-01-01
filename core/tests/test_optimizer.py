@@ -113,6 +113,22 @@ class DeadCodeEliminationTests(unittest.TestCase):
         self.assertFalse(any(block.phis for block in result.blocks))
 
 
+class OptimizerPipelineTests(unittest.TestCase):
+    def test_pipeline_folds_propagates_and_removes_dead_values(self):
+        from optimizer import optimize_pipeline
+        cfg, ssa = OptimizerTests().lower_ssa(
+            "let unused = 100 + 200; let answer = 6 * 7; print(answer);"
+        )
+        result = optimize_pipeline(ssa, cfg)
+        definitions = [item for block in result.blocks for item in block.instructions
+                       if item.result is not None]
+        self.assertEqual(len(definitions), 0)
+        call = next(item for block in result.blocks for item in block.instructions
+                    if item.op == "eval")
+        self.assertEqual(call.exprs[0].args[1].op, "const")
+        self.assertEqual(call.exprs[0].args[1].value, 42)
+
+
 if __name__ == "__main__":
     unittest.main()
 
