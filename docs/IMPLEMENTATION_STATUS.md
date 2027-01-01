@@ -89,3 +89,8 @@ The reference core now supports named struct declarations, typed struct initiali
 ## Source-aware diagnostic milestone
 
 The reference core now assigns stable diagnostic identifiers to syntax/lexing failures (Y0001) and semantic-analysis failures (Y2001), and the CLI renders a source excerpt with a caret when the lexer or parser can identify a token location. File I/O failures use Y0002. Semantic errors intentionally do not claim a line/column yet: AST nodes do not carry source spans, so attaching precise locations requires the next frontend change. This is a first diagnostic foundation, not the final diagnostic taxonomy.
+
+
+## AST source locations
+
+AST nodes now retain their starting token (line and column). The type checker preserves the active node context while recursively checking expressions and statements, allowing semantic errors to carry the relevant node's starting location. The CLI therefore renders caret diagnostics for both syntax and common semantic errors. Current spans are start-token locations only; end offsets, precise field-name spans, and richer multi-label diagnostics are not implemented yet.
