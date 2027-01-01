@@ -17,7 +17,7 @@ from ycore import (
 from typecheck import check_types
 
 
-SCALAR_TYPES = {"int", "string", "bool", "void", "null", "unknown"}
+SCALAR_TYPES = {"int", "string", "bool", "void", "null", "unknown", "function"}
 
 
 @dataclass(frozen=True)
