@@ -1,0 +1,186 @@
+"""Static semantic checks for the Y reference core.
+
+The current surface language has inferred types (no type annotations yet).
+Unknown parameter types are tracked conservatively and refined by use.
+"""
+from __future__ import annotations
+from dataclasses import dataclass
+from typing import Optional
+
+from ycore import (
+    Assign, Binary, Binding, Block, Break, Call, Continue, ExprStmt, Function,
+    If, Literal, Name, Node, Return, Unary, While, YError,
+)
+
+@dataclass(frozen=True)
+class Symbol:
+    type_name: str
+    mutable: bool = False
+    params: tuple[str, ...] = ()
+    return_type: str = "unknown"
+
+class TypeChecker:
+    def __init__(self):
+        self.scopes: list[dict[str, Symbol]] = [{}]
+        self.loop_depth = 0
+        self.function_returns: list[list[str]] = []
+
+    def error(self, message: str):
+        raise YError("type error: " + message)
+
+    def define(self, name: str, symbol: Symbol):
+        scope = self.scopes[-1]
+        if name in scope:
+            self.error(f"duplicate declaration '{name}'")
+        scope[name] = symbol
+
+    def lookup(self, name: str) -> Symbol:
+        for scope in reversed(self.scopes):
+            if name in scope:
+                return scope[name]
+        self.error(f"unknown name '{name}'")
+
+    def push(self):
+        self.scopes.append({})
+
+    def pop(self):
+        self.scopes.pop()
+
+    @staticmethod
+    def compatible(actual: str, expected: str) -> bool:
+        return actual == expected or actual == "unknown" or expected == "unknown"
+
+    def require(self, actual: str, expected: str, context: str):
+        if not self.compatible(actual, expected):
+            self.error(f"{context}: expected {expected}, got {actual}")
+
+    def check(self, tree: Block):
+        # print is a variadic built-in; its arguments may be any supported value.
+        self.define("print", Symbol("function", False, ("variadic",), "void"))
+        self.block(tree, new_scope=False)
+        return tree
+
+    def block(self, node: Block, new_scope=True):
+        if new_scope:
+            self.push()
+        try:
+            for statement in node.statements:
+                self.stmt(statement)
+        finally:
+            if new_scope:
+                self.pop()
+
+    def stmt(self, node: Node):
+        if isinstance(node, Binding):
+            value_type = self.expr(node.value)
+            self.define(node.name, Symbol(value_type, node.mutable))
+        elif isinstance(node, Assign):
+            symbol = self.lookup(node.name)
+            if not symbol.mutable:
+                self.error(f"cannot assign immutable binding '{node.name}'")
+            value_type = self.expr(node.value)
+            self.require(value_type, symbol.type_name, f"assignment to '{node.name}'")
+        elif isinstance(node, Function):
+            # Register before checking the body to permit direct recursion.
+            symbol = Symbol("function", False, tuple("unknown" for _ in node.params), "unknown")
+            self.define(node.name, symbol)
+            self.push()
+            for parameter in node.params:
+                self.define(parameter, Symbol("unknown", False))
+            self.function_returns.append([])
+            try:
+                self.block(node.body, new_scope=False)
+                returns = self.function_returns[-1]
+            finally:
+                self.function_returns.pop()
+                self.pop()
+            if returns and any(not self.compatible(t, returns[0]) for t in returns[1:]):
+                self.error(f"function '{node.name}' returns inconsistent types: {', '.join(returns)}")
+            result_type = returns[0] if returns else "null"
+            self.scopes[-1][node.name] = Symbol("function", False, symbol.params, result_type)
+        elif isinstance(node, ExprStmt):
+            self.expr(node.expr)
+        elif isinstance(node, Block):
+            self.block(node)
+        elif isinstance(node, If):
+            self.require(self.expr(node.condition), "bool", "if condition")
+            self.block(node.yes)
+            if node.no:
+                self.block(node.no)
+        elif isinstance(node, While):
+            self.require(self.expr(node.condition), "bool", "while condition")
+            self.loop_depth += 1
+            try:
+                self.block(node.body)
+            finally:
+                self.loop_depth -= 1
+        elif isinstance(node, Return):
+            if not self.function_returns:
+                self.error("return outside a function")
+            self.function_returns[-1].append("null" if node.value is None else self.expr(node.value))
+        elif isinstance(node, (Break, Continue)):
+            if self.loop_depth == 0:
+                self.error(f"{'break' if isinstance(node, Break) else 'continue'} outside a loop")
+        else:
+            self.error(f"unsupported statement {type(node).__name__}")
+
+    def expr(self, node: Node) -> str:
+        if isinstance(node, Literal):
+            if node.value is None: return "null"
+            if isinstance(node.value, bool): return "bool"
+            if isinstance(node.value, int): return "int"
+            if isinstance(node.value, str): return "string"
+        if isinstance(node, Name):
+            return self.lookup(node.value).type_name
+        if isinstance(node, Unary):
+            operand = self.expr(node.expr)
+            expected = "bool" if node.op == "!" else "int"
+            self.require(operand, expected, f"unary {node.op}")
+            return expected
+        if isinstance(node, Binary):
+            left = self.expr(node.left)
+            right = self.expr(node.right)
+            op = node.op
+            if op in ("&&", "||"):
+                self.require(left, "bool", f"left operand of {op}")
+                self.require(right, "bool", f"right operand of {op}")
+                return "bool"
+            if op in ("==", "!="):
+                if not self.compatible(left, right):
+                    self.error(f"cannot compare {left} with {right}")
+                return "bool"
+            if op in ("<", "<=", ">", ">="):
+                if left not in ("int", "string", "unknown") or right not in ("int", "string", "unknown"):
+                    self.error(f"operator {op} requires matching int or string operands")
+                if not self.compatible(left, right):
+                    self.error(f"operator {op} cannot mix {left} and {right}")
+                return "bool"
+            if op == "+" and left == right == "string":
+                return "string"
+            self.require(left, "int", f"left operand of {op}")
+            self.require(right, "int", f"right operand of {op}")
+            return "int"
+        if isinstance(node, Call):
+            callee_type = self.expr(node.callee)
+            if callee_type != "function":
+                self.error(f"attempt to call a {callee_type} value")
+            if isinstance(node.callee, Name):
+                symbol = self.lookup(node.callee.value)
+                if symbol.params == ("variadic",):
+                    for arg in node.args: self.expr(arg)
+                    return "void"
+                if len(node.args) != len(symbol.params):
+                    self.error(f"{node.callee.value} expects {len(symbol.params)} arguments, got {len(node.args)}")
+                for index, arg in enumerate(node.args):
+                    actual = self.expr(arg)
+                    expected = symbol.params[index]
+                    self.require(actual, expected, f"argument {index + 1} of '{node.callee.value}'")
+                return symbol.return_type
+            for arg in node.args: self.expr(arg)
+            return "unknown"
+        self.error(f"unsupported expression {type(node).__name__}")
+        return "unknown"
+
+
+def check_types(tree: Block) -> Block:
+    return TypeChecker().check(tree)
