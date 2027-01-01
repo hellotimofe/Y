@@ -51,3 +51,10 @@ Measure compiler throughput and language runtime performance separately:
 - track median and p95 across repeated runs, with host/toolchain details.
 
 Do not publish speedup claims without reproducible benchmark data.
+
+
+## 2027-01-01 executable core milestone
+
+Added `core/ycore.py`, an executable reference lexer, parser, AST, and interpreter for a deliberately restricted subset. Added regression tests in `core/tests/test_ycore.py`, a hello example, usage notes, and GitHub Actions workflow `.github/workflows/y-core.yml`.
+
+This milestone provides a concrete executable grammar path for arithmetic, strings, bindings, assignment, functions, conditionals, loops, and basic output. It is **not** the canonical typed frontend, a native compiler, or a self-hosting implementation. CI has been configured but its hosted run result must be observed before describing the tests as passing.
