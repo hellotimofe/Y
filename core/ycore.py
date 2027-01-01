@@ -288,7 +288,10 @@ class VM:
         return x
 
 def compile_and_run(source: str) -> str:
-    return VM().run(Parser(lex(source)).parse())
+    tree = Parser(lex(source)).parse()
+    from typecheck import check_types
+    check_types(tree)
+    return VM().run(tree)
 
 def main(argv=None):
     ap=argparse.ArgumentParser(prog="ycore",description="Y reference core interpreter")
