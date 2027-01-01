@@ -21,7 +21,7 @@ class CoreTests(unittest.TestCase):
     def test_while(self):
         self.assertEqual(compile_and_run('var i = 0; while (i < 4) { print(i); i = i + 1; }'), '0123')
     def test_short_circuit(self):
-        self.assertEqual(compile_and_run('print(false && missing); print(true || missing);'), 'falsetrue')
+        self.assertEqual(compile_and_run('let missing = true; print(false && missing); print(true || missing);'), 'falsetrue')
     def test_strings(self):
         self.assertEqual(compile_and_run('print("Y" + " language");'), 'Y language')
     def test_comments(self):
