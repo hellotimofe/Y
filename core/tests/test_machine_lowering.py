@@ -50,6 +50,11 @@ class MachineLoweringTests(unittest.TestCase):
         self.assertTrue(any(block.phis for block in machine.blocks))
         self.assertTrue(any(block.terminator.opcode == "branch" for block in machine.blocks))
 
+    def test_rejects_short_circuit_expression_until_cfg_expansion(self):
+        from machine_ir import MachineIRError
+        with self.assertRaisesRegex(MachineIRError, "short-circuit"):
+            self.lower("let flag = true && false; print(flag);")
+
     def test_rejects_unsupported_array_values(self):
         with self.assertRaises(Exception):
             self.lower("let xs = [1, 2]; print(1);")
