@@ -207,3 +207,6 @@ Added `core/machine_spills.py`. It lays out deterministic aligned frame-relative
 ### Initial x86-64 backend milestone
 
 Added `core/x86_64.py`, a NASM Intel-syntax emitter for a restricted System V AMD64 integer/bool subset. It emits function prologues/epilogues, stack homes for virtual registers, parameter moves, arithmetic/comparison/unary instructions, 64-bit loads/stores, direct calls with up to six register arguments, branches, and returns. Frame-relative spill operands map to rbp-relative addresses. The implementation intentionally uses stack homes instead of claiming physical register allocation. It rejects strings, indirect calls, and unsupported argument counts. GitHub Actions run #115 passed the full Python regression suite and hello example. The workflow does not yet invoke NASM or execute emitted native code; assembler/linker integration, runtime support, strings, full ABI coverage and optimized register allocation remain open.
+
+
+The x86-64 emitter reserves separate stack regions for virtual-register homes and negative-displacement spill slots, preventing the two storage classes from aliasing. Regression coverage verifies the adjusted rbp-relative offsets. The full Python suite and hello example passed in GitHub Actions run #118.
