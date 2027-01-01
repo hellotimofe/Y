@@ -98,8 +98,9 @@ def lex(source: str) -> list[Token]:
     out.append(Token("EOF","",line,col))
     return out
 
-@dataclass(frozen=True)
-class Node: pass
+@dataclass(frozen=True, kw_only=True)
+class Node:
+    token: Token | None = None
 @dataclass(frozen=True)
 class Literal(Node): value: Any
 @dataclass(frozen=True)
@@ -179,6 +180,12 @@ class Parser:
             else: break
         return TypeRef(name,tuple(suffixes))
     def statement(self):
+        start = self.peek()
+        node = self._statement()
+        if isinstance(node, Node) and node.token is None:
+            object.__setattr__(node, 'token', start)
+        return node
+    def _statement(self):
         k=self.peek().kind
         if k in ("LET","VAR"):
             mutable=self.take().kind=="VAR"; name=self.expect("IDENT").value
@@ -226,6 +233,12 @@ class Parser:
             raise YError("assignment target must be a variable, array element, or struct field",self.peek())
         self.expect(";"); return ExprStmt(e)
     def expr(self,minp=1):
+        start = self.peek()
+        node = self._expr(minp)
+        if isinstance(node, Node) and node.token is None:
+            object.__setattr__(node, 'token', start)
+        return node
+    def _expr(self,minp=1):
         left=self.prefix()
         while self.peek().kind in self.PRECEDENCE and self.PRECEDENCE[self.peek().kind]>=minp:
             op=self.take().kind; p=self.PRECEDENCE[op]
