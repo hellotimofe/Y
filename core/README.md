@@ -85,3 +85,6 @@ optimized = optimize_ssa(convert_to_ssa(cfg), cfg)
 ```
 
 The current pass folds selected pure scalar operations and propagates constants within a single basic block. It preserves all instructions and does not yet optimize across branches or loops. The optimizer regression suite passed in GitHub Actions run 53201839488.
+
+
+The SSA optimizer also propagates constants across basic blocks to a fixed point. A phi is replaced at its uses only when all incoming values are proven to be the same typed constant; uncertain loop-carried values remain untouched. The optimizer continues to preserve all instructions and side effects.
