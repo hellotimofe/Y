@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from typing import Optional
 
 from ycore import (
-    Assign, Binary, Binding, Block, Break, Call, Continue, ExprStmt, Function,
+    ArrayLiteral, Assign, Binary, Binding, Block, Break, Call, Continue, ExprStmt, Function, Index, IndexAssign,
     If, Literal, Name, Node, Parameter, TypeRef, Return, Unary, While, YError,
 )
 
@@ -62,8 +62,11 @@ class TypeChecker:
         base = aliases.get(ref.name, ref.name)
         if base not in ("int", "string", "bool", "void"):
             self.error(f"unknown declared type '{ref.name}'")
-        if ref.suffixes:
-            self.error(f"type suffixes {''.join(ref.suffixes)} are not implemented yet")
+        for suffix in ref.suffixes:
+            if suffix == "[]":
+                base = f"array[{base}]"
+            else:
+                self.error(f"type suffix '{suffix}' is not implemented yet")
         return base
 
     def check(self, tree: Block):
@@ -90,6 +93,13 @@ class TypeChecker:
                 self.require(value_type, declared, f"initializer for '{node.name}'")
                 value_type = declared
             self.define(node.name, Symbol(value_type, node.mutable))
+        elif isinstance(node, IndexAssign):
+            target_type = self.expr(node.target)
+            if not target_type.startswith("array[") or not target_type.endswith("]"):
+                self.error("indexed assignment requires an array")
+            self.require(self.expr(node.index), "int", "array index")
+            element_type = target_type[6:-1]
+            self.require(self.expr(node.value), element_type, "array element assignment")
         elif isinstance(node, Assign):
             symbol = self.lookup(node.name)
             if not symbol.mutable:
@@ -159,6 +169,20 @@ class TypeChecker:
             if isinstance(node.value, str): return "string"
         if isinstance(node, Name):
             return self.lookup(node.value).type_name
+        if isinstance(node, ArrayLiteral):
+            if not node.items:
+                self.error("cannot infer the element type of an empty array; add an explicit annotation")
+            item_types = [self.expr(item) for item in node.items]
+            first = item_types[0]
+            if any(not self.compatible(item_type, first) for item_type in item_types[1:]):
+                self.error("array literal elements must have one consistent type")
+            return f"array[{first}]"
+        if isinstance(node, Index):
+            target_type = self.expr(node.target)
+            self.require(self.expr(node.index), "int", "array index")
+            if not target_type.startswith("array[") or not target_type.endswith("]"):
+                self.error("indexing requires an array")
+            return target_type[6:-1]
         if isinstance(node, Unary):
             operand = self.expr(node.expr)
             expected = "bool" if node.op == "!" else "int"
