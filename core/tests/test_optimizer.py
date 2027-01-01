@@ -7,7 +7,7 @@ from ycore import Parser, lex
 from ir import lower_to_ir
 from cfg import lower_to_cfg
 from ssa import convert_to_ssa
-from optimizer import optimize_ssa
+from optimizer import optimize_ssa, propagate_copies
 
 
 class OptimizerTests(unittest.TestCase):
@@ -47,6 +47,15 @@ class OptimizerTests(unittest.TestCase):
         call = next(item for item in call_block.instructions if item.op == "eval")
         self.assertEqual(call.exprs[0].args[1].op, "const")
         self.assertEqual(call.exprs[0].args[1].value, 7)
+
+    def test_propagates_simple_ssa_copies(self):
+        cfg, ssa = self.lower_ssa("var x = 4; let y = x; print(y);")
+        optimized = propagate_copies(ssa, cfg)
+        block = optimized.blocks[0]
+        x_value = next(item.result for item in block.instructions
+                       if item.result is not None and item.result.name == "x")
+        call = next(item for item in block.instructions if item.op == "eval")
+        self.assertEqual(call.exprs[0].args[1].value, x_value)
 
     def test_does_not_fold_division_or_divide_by_zero(self):
         cfg, ssa = self.lower_ssa("let x = 8 / 2; print(x);")
