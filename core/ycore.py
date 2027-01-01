@@ -109,6 +109,14 @@ class Index(Node): target: Node; index: Node
 @dataclass(frozen=True)
 class IndexAssign(Node): target: Node; index: Node; value: Node
 @dataclass(frozen=True)
+class StructDecl(Node): name: str; fields: tuple[tuple[str,TypeRef],...]
+@dataclass(frozen=True)
+class StructLiteral(Node): name: str; fields: tuple[tuple[str,Node],...]
+@dataclass(frozen=True)
+class Field(Node): target: Node; name: str
+@dataclass(frozen=True)
+class FieldAssign(Node): target: Node; name: str; value: Node
+@dataclass(frozen=True)
 class Block(Node): statements: tuple[Node,...]
 @dataclass(frozen=True)
 class If(Node): condition: Node; yes: Block; no: Block | None
@@ -161,6 +169,13 @@ class Parser:
             annotation=self.type_ref() if self.accept(":") else None
             self.expect("="); value=self.expr(); self.expect(";")
             return Binding(name,mutable,value,annotation)
+        if k=="STRUCT":
+            self.take(); name=self.expect("IDENT").value; self.expect("{"); fields=[]
+            while self.peek().kind not in ("}","EOF"):
+                field_name=self.expect("IDENT").value; self.expect(":"); field_type=self.type_ref()
+                fields.append((field_name,field_type))
+                if not self.accept(","): self.accept(";")
+            self.expect("}"); return StructDecl(name,tuple(fields))
         if k=="FN":
             self.take(); name=self.expect("IDENT").value; self.expect("("); ps=[]
             if self.peek().kind!=")":
@@ -191,7 +206,8 @@ class Parser:
             v=self.expr(); self.expect(";")
             if isinstance(e,Name): return Assign(e.value,v)
             if isinstance(e,Index): return IndexAssign(e.target,e.index,v)
-            raise YError("assignment target must be a variable or array element",self.peek())
+            if isinstance(e,Field): return FieldAssign(e.target,e.name,v)
+            raise YError("assignment target must be a variable, array element, or struct field",self.peek())
         self.expect(";"); return ExprStmt(e)
     def expr(self,minp=1):
         left=self.prefix()
@@ -201,7 +217,8 @@ class Parser:
             if op=="=":
                 if isinstance(left,Name): left=Assign(left.value,right)
                 elif isinstance(left,Index): left=IndexAssign(left.target,left.index,right)
-                else: raise YError("assignment target must be a name or array element",self.peek())
+                elif isinstance(left,Field): left=FieldAssign(left.target,left.name,right)
+                else: raise YError("assignment target must be a name, array element, or struct field",self.peek())
             else: left=Binary(op,left,right)
         return left
     def prefix(self):
@@ -224,7 +241,16 @@ class Parser:
         elif k=="(": x=self.expr(); self.expect(")")
         else: raise YError(f"expected expression, got {k}",t)
         while True:
-            if self.accept("("):
+            if self.accept("."):
+                x=Field(x,self.expect("IDENT").value)
+            elif isinstance(x,Name) and self.accept("{"):
+                fields=[]
+                if self.peek().kind!="}":
+                    while True:
+                        field_name=self.expect("IDENT").value; self.expect(":"); fields.append((field_name,self.expr()))
+                        if not self.accept(","): break
+                self.expect("}"); x=StructLiteral(x.value,tuple(fields))
+            elif self.accept("("):
                 args=[]
                 if self.peek().kind!=")":
                     args.append(self.expr())
@@ -234,6 +260,9 @@ class Parser:
                 index=self.expr(); self.expect("]"); x=Index(x,index)
             else: break
         return x
+
+class YStruct:
+    def __init__(self,name,fields): self.name=name; self.fields=fields
 
 class Scope:
     def __init__(self,parent=None): self.parent=parent; self.values={}
@@ -277,8 +306,14 @@ class VM:
         if isinstance(n,Binding): s.define(n.name,self.eval(n.value,s),n.mutable)
         elif isinstance(n,Assign): s.set(n.name,self.eval(n.value,s))
         elif isinstance(n,Function): s.define(n.name,YFunction(n,s,self),False)
+        elif isinstance(n,StructDecl): s.define(n.name,("struct",n.name),False)
+        elif isinstance(n,FieldAssign):
+            target=self.eval(n.target,s)
+            if not isinstance(target,YStruct): raise YError("field assignment requires a struct")
+            if n.name not in target.fields: raise YError(f"struct '{target.name}' has no field '{n.name}'")
+            target.fields[n.name]=self.eval(n.value,s)
         elif isinstance(n,ExprStmt):
-            if isinstance(n.expr,Assign): self.stmt(n.expr,s)
+            if isinstance(n.expr,(Assign,IndexAssign,FieldAssign)): self.stmt(n.expr,s)
             else: self.eval(n.expr,s)
         elif isinstance(n,Block): self.run_block(n,Scope(s))
         elif isinstance(n,Return): raise _Return(None if n.value is None else self.eval(n.value,s))
@@ -325,6 +360,15 @@ class VM:
             if n.op in ("==","!="): return a==b if n.op=="==" else a!=b
             if type(a) is not type(b) or type(a) not in (int,str): raise YError(f"invalid operands for {n.op}")
             return {"<":a<b,"<=":a<=b,">":a>b,">=":a>=b}[n.op]
+        if isinstance(n,StructLiteral):
+            descriptor=s.get(n.name)
+            if not (isinstance(descriptor,tuple) and descriptor[0]=="struct"): raise YError(f"'{n.name}' is not a struct type")
+            return YStruct(n.name,{name:self.eval(value,s) for name,value in n.fields})
+        if isinstance(n,Field):
+            target=self.eval(n.target,s)
+            if not isinstance(target,YStruct): raise YError("field access requires a struct")
+            if n.name not in target.fields: raise YError(f"struct '{target.name}' has no field '{n.name}'")
+            return target.fields[n.name]
         if isinstance(n,ArrayLiteral):
             return [self.eval(item,s) for item in n.items]
         if isinstance(n,Index):
