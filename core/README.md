@@ -1,0 +1,25 @@
+# Y Core Reference Implementation
+
+This directory-level milestone adds an executable reference implementation of the deliberately small Y core.
+
+## Run
+
+```sh
+python3 ycore.py examples/hello.y
+python3 ycore.py examples/hello.y --check
+python3 -m unittest discover -s tests -v
+```
+
+## Supported by this prototype
+
+- UTF-8 source, identifiers, integer and string literals, line and block comments
+- `let` / `var`, assignment, lexical scopes
+- arithmetic, comparisons, boolean operators with short-circuiting
+- functions, calls, return, if/else, while, break and continue
+- a built-in `print(...)`
+
+## Explicit limitations
+
+This is a reference interpreter and parser milestone, not a native compiler. It does not yet implement the complete language specification, static type checking, arrays, structs, modules, native code generation, or a Y-written compiler. The production compiler must converge on this grammar and replace the interpreter backend with typed IR and native backends.
+
+The tests are executable regression tests, not a claim of full language conformance.
