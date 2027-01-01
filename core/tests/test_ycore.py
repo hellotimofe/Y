@@ -81,5 +81,28 @@ class CoreTests(unittest.TestCase):
         with self.assertRaisesRegex(YError, "return from 'count'"):
             compile_and_run('fn count() -> i32 { return "many"; }')
 
+
+    def test_array_literal_and_index(self):
+        self.assertEqual(compile_and_run('let values: i32[] = [3, 5, 8]; print(values[1]);'), '5')
+
+    def test_array_element_mutation(self):
+        self.assertEqual(compile_and_run('let values = [3, 5, 8]; values[1] = 7; print(values[1]);'), '7')
+
+    def test_array_rejects_mixed_elements(self):
+        with self.assertRaisesRegex(YError, 'consistent type'):
+            compile_and_run('let values = [1, "two"];')
+
+    def test_array_rejects_non_integer_index(self):
+        with self.assertRaisesRegex(YError, 'array index'):
+            compile_and_run('let values = [1, 2]; print(values["zero"]);')
+
+    def test_array_rejects_wrong_element_assignment(self):
+        with self.assertRaisesRegex(YError, 'element assignment'):
+            compile_and_run('let values: i32[] = [1, 2]; values[0] = "zero";')
+
+    def test_array_bounds_error(self):
+        with self.assertRaisesRegex(YError, 'out of bounds'):
+            compile_and_run('let values = [1]; print(values[2]);')
+
 if __name__ == '__main__':
     unittest.main()
