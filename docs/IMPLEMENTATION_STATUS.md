@@ -115,3 +115,10 @@ This is a control-flow foundation, not SSA: values are still named variables and
 Added `core/cfg_analysis.py` with predecessor/successor construction, entry reachability, iterative dominator-set calculation, immediate dominators, and dominance-frontier computation. Unreachable blocks are kept distinguishable and receive empty dominator sets. Tests cover branch merges, loop-header dominance, unreachable merge blocks after fully terminating branches, and the expected dominance frontiers for branch and loop joins.
 
 Added `core/ssa.py` with a first SSA construction-planning pass. It collects scalar variable definition sites (including function parameters) and places phi nodes using the iterated dominance-frontier algorithm. A verifier recomputes and checks the plan. Tests cover straight-line code, branch merges, loop-carried values, parameters, and deliberately invalid plans. This milestone computes phi placement only: it does not yet rename uses/definitions into unique SSA versions or emit executable phi operands.
+
+
+## SSA value construction milestone
+
+The SSA prototype now includes a conversion pass for the current scalar CFG slice. It assigns unique versions to parameters, bindings, and assignments; rewrites variable reads to versioned values; and emits phi nodes with explicit incoming values keyed by predecessor block. The pass uses the existing dominator tree and iterated-dominance-frontier plan.
+
+The implementation remains experimental and name-based. Lexical symbol IDs, full type-preserving SSA values, robust validation of all use-def dominance relationships, unreachable-block semantics, and native backend consumption are still required. Arrays and structs remain outside this scalar IR path. CI tests are being added for straight-line renaming, branch merges, and loop-carried values; do not treat this milestone as complete until the hosted test suite passes.
