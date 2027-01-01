@@ -111,7 +111,7 @@ class SSATests(unittest.TestCase):
         phi = target.phis[0]
         bad_phi = replace(
             phi,
-            incoming=((pred, SSAValue("x", 999)) for pred, _ in phi.incoming),
+            incoming=tuple((pred, SSAValue("x", 999)) for pred, _ in phi.incoming),
         )
         bad_block = replace(target, phis=(bad_phi,))
         malformed = replace(
