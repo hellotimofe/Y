@@ -144,3 +144,8 @@ The initial optimizer regression suite passed in GitHub Actions run 53201839488 
 ### Cross-block SSA constant propagation
 
 The scalar optimizer now discovers constants across basic blocks by iterating SSA definitions to a fixed point. It propagates constants through a phi only when every incoming edge is already known to carry the same typed literal. This supports constant values at branch joins while conservatively leaving unknown and loop-carried values unchanged. All instructions remain in place, so this milestone does not add dead-code elimination or remove side effects. Regression coverage includes a branch merge whose two paths assign the same value.
+
+
+### SSA copy propagation
+
+Added a conservative copy-propagation pass for SSA. It resolves chains created by simple scalar `let`/`store` copies and phi nodes whose incoming edges resolve to the same SSA value. The pass rewrites expression uses only: it does not remove definitions or instructions, and validates the resulting SSA function. A regression test checks that a copied local is read through its original SSA value. This is not dead-code elimination.
