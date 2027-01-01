@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from cfg import CFGFunction
+from cfg_analysis import analyze_cfg
 from liveness import analyze_liveness, _expression_uses
 from ssa import SSAFunction, SSAValue, verify_ssa_function
 
@@ -64,9 +65,9 @@ def allocate_registers(
             for value in _expression_uses(expr):
                 graph.setdefault(value, set())
 
-    reachable = set(live.live_in)
+    reachable = analyze_cfg(source).reachable
     for block in function.blocks:
-        if not live.live_in[block.id] and not live.live_out[block.id]:
+        if block.id not in reachable:
             # Keep unreachable definitions represented, but do not invent
             # interference edges for code outside the executable CFG domain.
             continue
