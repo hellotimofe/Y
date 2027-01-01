@@ -19,6 +19,7 @@ class IRTests(unittest.TestCase):
         self.assertEqual(len(ir.functions), 1)
         self.assertEqual(ir.functions[0].name, "add")
         self.assertEqual(ir.functions[0].params, (("a", "int"), ("b", "int")))
+        self.assertEqual(ir.functions[0].return_type, "int")
         self.assertEqual(ir.body.statements[0].op, "let")
         verify_ir(ir)
 
@@ -42,6 +43,15 @@ class IRTests(unittest.TestCase):
         from ir import IRStmt
         bad = IRProgram((), IRBlock((IRStmt("break"),)))
         with self.assertRaisesRegex(LoweringError, "break outside"):
+            verify_ir(bad)
+
+    def test_verifier_rejects_non_boolean_branch_condition(self):
+        from ir import IRStmt
+        bad = IRProgram((), IRBlock((
+            IRStmt("if", (IRExpr("const", "int", value=1),),
+                   (IRBlock(()), IRBlock(()))),
+        )))
+        with self.assertRaisesRegex(LoweringError, "condition must be bool"):
             verify_ir(bad)
 
 
