@@ -114,4 +114,4 @@ This is a control-flow foundation, not SSA: values are still named variables and
 
 Added `core/cfg_analysis.py` with predecessor/successor construction, entry reachability, iterative dominator-set calculation, immediate dominators, and dominance-frontier computation. Unreachable blocks are kept distinguishable and receive empty dominator sets. Tests cover branch merges, loop-header dominance, unreachable merge blocks after fully terminating branches, and the expected dominance frontiers for branch and loop joins.
 
-These analyses are groundwork for SSA conversion and optimization. SSA values, phi nodes, liveness, and code generation are still not implemented.
+Added `core/ssa.py` with a first SSA construction-planning pass. It collects scalar variable definition sites (including function parameters) and places phi nodes using the iterated dominance-frontier algorithm. A verifier recomputes and checks the plan. Tests cover straight-line code, branch merges, loop-carried values, parameters, and deliberately invalid plans. This milestone computes phi placement only: it does not yet rename uses/definitions into unique SSA versions or emit executable phi operands.
