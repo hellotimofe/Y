@@ -1,0 +1,181 @@
+"""Initial System V x86-64 NASM emitter for the integer machine-IR subset.
+
+This deliberately uses stack homes for all virtual registers. It is a correctness-
+first instruction-selection milestone, not an optimizing physical-register allocator.
+"""
+from __future__ import annotations
+
+from machine_ir import (
+    Immediate, MachineFunction, MemoryOperand, VirtualRegister,
+    verify_machine_function,
+)
+
+
+ARG_REGISTERS = ("rdi", "rsi", "rdx", "rcx", "r8", "r9")
+
+
+class X64EmitError(ValueError):
+    pass
+
+
+def emit_x86_64_nasm(function: MachineFunction) -> str:
+    """Emit NASM Intel-syntax assembly using the System V AMD64 calling convention.
+
+    Supported: integer/bool constants, copies, arithmetic, comparisons, unary
+    negation/not, frame-relative or register-indirect 64-bit loads/stores,
+    direct calls with up to six integer arguments, branches and returns.
+    Strings, indirect calls, and stack-passed call arguments are rejected.
+    """
+    verify_machine_function(function)
+    if function.return_type not in {"int", "bool", "void"}:
+        raise X64EmitError("x86-64 prototype supports int, bool, and void returns")
+    for reg in function.params:
+        if reg.type_name not in {"int", "bool"}:
+            raise X64EmitError("x86-64 prototype supports only integer/bool parameters")
+
+    count = function.virtual_register_count
+    frame_size = ((count * 8 + 15) // 16) * 16
+    lines = ["bits 64", "default rel", f"global {function.name}", f"{function.name}:"]
+    lines += ["    push rbp", "    mov rbp, rsp"]
+    if frame_size:
+        lines.append(f"    sub rsp, {frame_size}")
+
+    def slot(reg):
+        if reg.type_name not in {"int", "bool", "ptr"}:
+            raise X64EmitError(f"unsupported register type '{reg.type_name}'")
+        return f"[rbp - {(reg.id + 1) * 8}]"
+
+    for index, param in enumerate(function.params):
+        if index >= len(ARG_REGISTERS):
+            raise X64EmitError("more than six parameters are not supported yet")
+        lines.append(f"    mov {slot(param)}, {ARG_REGISTERS[index]}")
+
+    def load(reg, target="rax"):
+        lines.append(f"    mov {target}, {slot(reg)}")
+
+    def store(reg, source="rax"):
+        lines.append(f"    mov {slot(reg)}, {source}")
+
+    def memory_address(mem):
+        if not isinstance(mem, MemoryOperand):
+            raise X64EmitError("expected memory operand")
+        if mem.size != 8:
+            raise X64EmitError("only 8-byte memory operations are supported")
+        parts = []
+        if mem.base is not None:
+            load(mem.base, "r10")
+            parts.append("r10")
+        if mem.index is not None:
+            load(mem.index, "r11")
+            parts.append(f"r11*{mem.scale}")
+        expression = " + ".join(parts)
+        if mem.displacement:
+            expression += (" + " if expression else "") + str(mem.displacement)
+        if not expression:
+            raise X64EmitError("absolute memory operands are not supported")
+        return f"[{expression}]"
+
+    for block in function.blocks:
+        lines.append(f".L{function.name}_{block.id}:")
+        for ins in block.instructions:
+            op, args = ins.opcode, ins.operands
+            if op == "const":
+                dst, value = args
+                if not isinstance(value, Immediate) or value.type_name not in {"int", "bool"}:
+                    raise X64EmitError("only integer and boolean immediates are supported")
+                load_value = int(value.value)
+                lines.append(f"    mov rax, {load_value}")
+                store(dst)
+            elif op in {"copy", "move"}:
+                dst, src = args
+                if not isinstance(src, VirtualRegister):
+                    raise X64EmitError("copy source must be a virtual register")
+                load(src)
+                store(dst)
+            elif op in {"add", "sub", "mul", "div", "mod",
+                        "eq", "ne", "lt", "le", "gt", "ge"}:
+                dst, left, right = args
+                load(left)
+                if isinstance(right, VirtualRegister):
+                    lines.append(f"    mov r11, {slot(right)}")
+                elif isinstance(right, Immediate) and right.type_name == "int":
+                    lines.append(f"    mov r11, {int(right.value)}")
+                else:
+                    raise X64EmitError(f"unsupported right operand for {op}")
+                if op == "add":
+                    lines.append("    add rax, r11")
+                elif op == "sub":
+                    lines.append("    sub rax, r11")
+                elif op == "mul":
+                    lines.append("    imul rax, r11")
+                elif op in {"div", "mod"}:
+                    lines += ["    cqo", "    idiv r11"]
+                    if op == "mod":
+                        lines.append("    mov rax, rdx")
+                else:
+                    condition = {"eq":"e", "ne":"ne", "lt":"l",
+                                 "le":"le", "gt":"g", "ge":"ge"}[op]
+                    lines += ["    cmp rax, r11", f"    set{condition} al", "    movzx rax, al"]
+                store(dst)
+            elif op in {"neg", "not"}:
+                dst, src = args
+                load(src)
+                if op == "neg":
+                    lines.append("    neg rax")
+                else:
+                    lines.append("    test rax, rax")
+                    lines.append("    sete al")
+                    lines.append("    movzx rax, al")
+                store(dst)
+            elif op == "load":
+                dst, mem = args
+                address = memory_address(mem)
+                lines.append(f"    mov rax, {address}")
+                store(dst)
+            elif op == "store":
+                mem, src = args
+                address = memory_address(mem)
+                if isinstance(src, VirtualRegister):
+                    load(src)
+                elif isinstance(src, Immediate) and src.type_name in {"int", "bool"}:
+                    lines.append(f"    mov rax, {int(src.value)}")
+                else:
+                    raise X64EmitError("unsupported store value")
+                lines.append(f"    mov {address}, rax")
+            elif op == "call":
+                callee, destination, *arguments = args
+                if not isinstance(callee, str):
+                    raise X64EmitError("indirect calls are not supported")
+                if len(arguments) > len(ARG_REGISTERS):
+                    raise X64EmitError("calls with more than six arguments are not supported")
+                for index, argument in enumerate(arguments):
+                    if not isinstance(argument, VirtualRegister):
+                        raise X64EmitError("call arguments must be virtual registers")
+                    load(argument, ARG_REGISTERS[index])
+                lines.append(f"    call {callee}")
+                if destination is not None:
+                    store(destination)
+            else:
+                raise X64EmitError(f"unsupported x86-64 instruction '{op}'")
+
+        term = block.terminator
+        if term.opcode == "jump":
+            lines.append(f"    jmp .L{function.name}_{term.targets[0]}")
+        elif term.opcode == "branch":
+            load(term.operands[0])
+            lines.append("    test rax, rax")
+            lines.append(f"    jnz .L{function.name}_{term.targets[0]}")
+            lines.append(f"    jmp .L{function.name}_{term.targets[1]}")
+        elif term.opcode == "return":
+            if term.operands:
+                value = term.operands[0]
+                if not isinstance(value, VirtualRegister):
+                    raise X64EmitError("return value must be a virtual register")
+                load(value)
+            lines += ["    mov rsp, rbp", "    pop rbp", "    ret"]
+        elif term.opcode == "unreachable":
+            lines.append("    ud2")
+        else:
+            raise X64EmitError(f"unsupported terminator '{term.opcode}'")
+
+    return "\n".join(lines) + "\n"
