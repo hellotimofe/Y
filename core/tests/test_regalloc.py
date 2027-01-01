@@ -53,10 +53,6 @@ class RegisterAllocationTests(unittest.TestCase):
             allocate_registers(cfg, ssa, register_count=0)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
     def test_assigns_aligned_non_overlapping_spill_slots(self):
         cfg, ssa = self.lower_ssa(
             "let a = 1; let b = 2; let c = 3; let d = 4; "
@@ -93,3 +89,7 @@ if __name__ == "__main__":
         from regalloc import layout_spills
         with self.assertRaises(ValueError):
             layout_spills(allocation, stack_alignment=0)
+
+
+if __name__ == "__main__":
+    unittest.main()
