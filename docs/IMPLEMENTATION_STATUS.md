@@ -122,3 +122,10 @@ Added `core/ssa.py` with a first SSA construction-planning pass. It collects sca
 The SSA prototype now includes a conversion pass for the current scalar CFG slice. It assigns unique versions to parameters, bindings, and assignments; rewrites variable reads to versioned values; and emits phi nodes with explicit incoming values keyed by predecessor block. The pass uses the existing dominator tree and iterated-dominance-frontier plan.
 
 The implementation remains experimental and name-based. Lexical symbol IDs, full type-preserving SSA values, robust validation of all use-def dominance relationships, unreachable-block semantics, and native backend consumption are still required. Arrays and structs remain outside this scalar IR path. CI tests are being added for straight-line renaming, branch merges, and loop-carried values; do not treat this milestone as complete until the hosted test suite passes.
+
+
+### SSA verifier hardening
+
+The SSA verifier now checks unique definitions, ordinary-use definition-before-use, cross-block dominance, phi predecessor coverage, and availability of each phi input on its incoming edge. Negative regression tests exercise use-before-definition and undefined phi inputs.
+
+The SSA implementation remains experimental and name-based. Lexical symbol IDs, explicit unreachable-block semantics, complete type preservation, and native backend consumption remain open. Arrays and structs are outside this scalar SSA path. The earlier SSA conversion commit passed hosted CI; the verifier-hardening commits still need their own hosted run.
