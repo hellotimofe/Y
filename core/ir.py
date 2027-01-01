@@ -136,8 +136,24 @@ class Lowerer:
             body = self.block(node.body, new_scope=False)
         finally:
             self.pop()
-        return IRFunction(node.name, params,
-                          self.functions[node.name][1], body, node.token)
+        declared_result = self.functions[node.name][1]
+        if declared_result == "unknown":
+            returned = self.return_types(body)
+            inferred = returned[0] if returned and all(x == returned[0] for x in returned) else (
+                "void" if not returned else "unknown")
+            declared_result = inferred
+            self.functions[node.name] = (self.functions[node.name][0], inferred)
+        return IRFunction(node.name, params, declared_result, body, node.token)
+
+    @staticmethod
+    def return_types(body: IRBlock) -> list[str]:
+        found = []
+        for stmt in body.statements:
+            if stmt.op == "return":
+                found.append(stmt.exprs[0].type_name if stmt.exprs else "void")
+            for child in stmt.blocks:
+                found.extend(Lowerer.return_types(child))
+        return found
 
     def block(self, node: Block, new_scope=True) -> IRBlock:
         if new_scope:
@@ -254,6 +270,10 @@ def verify_ir(program: IRProgram) -> None:
                 raise LoweringError("if requires a condition and two blocks", stmt.token)
             if stmt.op == "while" and (len(stmt.exprs) != 1 or len(stmt.blocks) != 1):
                 raise LoweringError("while requires a condition and one body", stmt.token)
+            if stmt.op in {"if", "while"} and stmt.exprs[0].type_name != "bool":
+                raise LoweringError(f"{stmt.op} condition must be bool", stmt.token)
+            if stmt.op == "store" and stmt.exprs[0].type_name != stmt.exprs[1].type_name:
+                raise LoweringError("store source and destination types differ", stmt.token)
             if stmt.op in {"break", "continue"} and loop_depth == 0:
                 raise LoweringError(f"{stmt.op} outside an IR loop", stmt.token)
             if stmt.op == "if":
