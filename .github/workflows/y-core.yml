@@ -18,6 +18,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.x"
+      - name: Install NASM assembler
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nasm
       - name: Run Y core regression tests
         run: python -m unittest discover -s core/tests -v
       - name: Check and execute hello example
