@@ -48,3 +48,20 @@ program = lower_to_ir(tree)  # semantic checks + lowering + IR verification
 ```
 
 This prototype is not yet consumed by a native backend. Its verifier currently checks structural invariants and basic type/operand shape; it does not yet perform full SSA dominance, control-flow graph, or data-flow verification.
+
+
+### Control-flow graph prototype
+
+The initial IR can be lowered to explicit basic blocks:
+
+```python
+from ycore import Parser, lex
+from ir import lower_to_ir
+from cfg import lower_to_cfg, verify_cfg
+
+typed_ir = lower_to_ir(Parser(lex("var n = 0; while (n < 4) { n = n + 1; }")).parse())
+cfg = lower_to_cfg(typed_ir)
+verify_cfg(cfg)
+```
+
+CFG blocks have stable integer IDs and explicit `branch`, `jump`, `return`, or `unreachable` terminators. This is not yet SSA or a native backend.
