@@ -33,6 +33,21 @@ class OptimizerTests(unittest.TestCase):
         self.assertEqual(branch.terminator.operands[0].op, "const")
         self.assertIs(branch.terminator.operands[0].value, True)
 
+    def test_propagates_same_constant_through_branch_phi(self):
+        source = (
+            "var x = 0; if (true) { x = 7; } else { x = 7; } print(x);"
+        )
+        cfg, ssa = self.lower_ssa(source)
+        optimized = optimize_ssa(ssa, cfg)
+        merge = next(block for block in optimized.blocks if block.phis)
+        phi = merge.phis[0]
+        self.assertEqual(phi.result.name, "x")
+        call_block = next(block for block in optimized.blocks
+                          if any(item.op == "eval" for item in block.instructions))
+        call = next(item for item in call_block.instructions if item.op == "eval")
+        self.assertEqual(call.exprs[0].args[1].op, "const")
+        self.assertEqual(call.exprs[0].args[1].value, 7)
+
     def test_does_not_fold_division_or_divide_by_zero(self):
         cfg, ssa = self.lower_ssa("let x = 8 / 2; print(x);")
         optimized = optimize_ssa(ssa, cfg)
