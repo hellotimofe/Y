@@ -1,4 +1,7 @@
 import unittest
+import pathlib
+import sys
+sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from ycore import compile_and_run, lex, Parser, YError
 from typecheck import check_types
 
