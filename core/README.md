@@ -122,3 +122,16 @@ clean_ssa = eliminate_dead_code(optimized_ssa, cfg)
 ```
 
 It removes unused pure scalar definitions and dead phi nodes iteratively. Calls and potentially trapping operations such as division are retained. Unreachable blocks are preserved. The pass validates SSA before and after transformation.
+
+
+### Combined scalar optimizer
+
+The current scalar SSA passes can be run together:
+
+```python
+from optimizer import optimize_pipeline
+
+optimized_ssa = optimize_pipeline(ssa, cfg)
+```
+
+The pipeline repeats constant propagation, copy propagation, and conservative DCE until stable (up to a configurable iteration limit). It is experimental and does not yet generate machine code.
