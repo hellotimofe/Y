@@ -125,3 +125,53 @@ def allocate_registers(
                       for value, neighbors in graph.items()},
         register_count=register_count,
     )
+
+
+@dataclass(frozen=True)
+class SpillSlot:
+    """Stack-frame home for one spilled SSA value."""
+
+    value: SSAValue
+    offset: int
+    size: int
+    alignment: int
+
+
+@dataclass(frozen=True)
+class SpillLayout:
+    """Deterministic stack layout for values reported as spills."""
+
+    slots: tuple[SpillSlot, ...]
+    frame_size: int
+    stack_alignment: int
+
+
+def layout_spills(
+    allocation: RegisterAllocation,
+    value_sizes: dict[SSAValue, tuple[int, int]] | None = None,
+    stack_alignment: int = 16,
+) -> SpillLayout:
+    """Assign aligned, non-overlapping stack slots to spilled SSA values.
+
+    Offsets are positive byte offsets from a future frame-base convention;
+    target-specific prologue/epilogue code must establish that convention.
+    By default scalar Y int/bool values use an 8-byte slot. Callers may provide
+    (size, alignment) per value when type/layout information becomes available.
+    """
+    if (not isinstance(stack_alignment, int) or isinstance(stack_alignment, bool)
+            or stack_alignment < 1):
+        raise ValueError("stack_alignment must be a positive integer")
+    sizes = value_sizes or {}
+    slots = []
+    cursor = 0
+    for value in sorted(allocation.spills):
+        size, alignment = sizes.get(value, (8, 8))
+        if (not isinstance(size, int) or isinstance(size, bool) or size < 1
+                or not isinstance(alignment, int) or isinstance(alignment, bool)
+                or alignment < 1):
+            raise ValueError("spill slot size and alignment must be positive integers")
+        cursor = ((cursor + alignment - 1) // alignment) * alignment
+        cursor += size
+        slots.append(SpillSlot(value, cursor, size, alignment))
+    frame_size = ((cursor + stack_alignment - 1) // stack_alignment) * stack_alignment
+    return SpillLayout(tuple(slots), frame_size, stack_alignment)
