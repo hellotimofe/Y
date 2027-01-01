@@ -108,3 +108,10 @@ This is an initial target-independent representation, not a native backend or co
 Added `core/cfg.py`, which lowers the initial structured IR into explicit basic blocks with branch, jump, return, and unreachable terminators. Conditional branches, loop headers, loop exits, back-edges, `break`, and `continue` are represented with block IDs. A CFG verifier checks unique block IDs, entry existence, terminator shape, boolean branch conditions, and valid branch targets. Tests are in `core/tests/test_cfg.py`.
 
 This is a control-flow foundation, not SSA: values are still named variables and expressions, and there are no phi nodes, dominance checks, liveness analysis, register allocation, or machine-code emission. The CFG currently provides the structure needed for later optimization and backend work.
+
+
+## CFG analysis milestone
+
+Added `core/cfg_analysis.py` with predecessor/successor construction, entry reachability, and iterative dominator-set calculation. Unreachable blocks are kept distinguishable and receive empty dominator sets. Tests cover branch merges, loop-header dominance, and unreachable merge blocks after fully terminating branches.
+
+These analyses are groundwork for SSA conversion and optimization. They do not yet implement SSA values, phi nodes, dominance frontiers, liveness, or code generation.
