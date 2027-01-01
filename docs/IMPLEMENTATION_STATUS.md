@@ -112,6 +112,6 @@ This is a control-flow foundation, not SSA: values are still named variables and
 
 ## CFG analysis milestone
 
-Added `core/cfg_analysis.py` with predecessor/successor construction, entry reachability, and iterative dominator-set calculation. Unreachable blocks are kept distinguishable and receive empty dominator sets. Tests cover branch merges, loop-header dominance, and unreachable merge blocks after fully terminating branches.
+Added `core/cfg_analysis.py` with predecessor/successor construction, entry reachability, iterative dominator-set calculation, immediate dominators, and dominance-frontier computation. Unreachable blocks are kept distinguishable and receive empty dominator sets. Tests cover branch merges, loop-header dominance, unreachable merge blocks after fully terminating branches, and the expected dominance frontiers for branch and loop joins.
 
-These analyses are groundwork for SSA conversion and optimization. They do not yet implement SSA values, phi nodes, dominance frontiers, liveness, or code generation.
+These analyses are groundwork for SSA conversion and optimization. SSA values, phi nodes, liveness, and code generation are still not implemented.
