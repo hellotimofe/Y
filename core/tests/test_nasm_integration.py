@@ -545,6 +545,45 @@ _start:
             expected_stdout="string comparisons passed\n"
         )
 
+    def test_allocated_stack_passed_string_parameter(self):
+        source = """
+        fn choose_last(a: str, b: str, c: str, d: str,
+                       e: str, f: str, g: str) -> str {
+            return g;
+        }
+        """
+        assembly = compile_function_to_allocated_nasm(source, "choose_last")
+        wrapper = """
+section .rodata
+y_test_string: dq 1
+    db 88, 0
+section .text
+global _start
+_start:
+    lea rax, [rel y_test_string]
+    mov rdi, rax
+    mov rsi, rax
+    mov rdx, rax
+    mov rcx, rax
+    mov r8, rax
+    mov r9, rax
+    sub rsp, 16
+    mov [rsp], rax
+    call choose_last
+    add rsp, 16
+    lea rdx, [rel y_test_string]
+    cmp rax, rdx
+    jne .failure
+    mov eax, 60
+    xor edi, edi
+    syscall
+.failure:
+    mov eax, 60
+    mov edi, 81
+    syscall
+"""
+        self.assemble_link_and_run(assembly, wrapper)
+
     def test_allocated_native_strings_support_descriptors_and_function_abi(self):
         source = """
         fn identity(value: str) -> str {
