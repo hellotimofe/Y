@@ -215,3 +215,26 @@ def map_allocation_to_sysv(
         if register in mapping.values()
     )
     return SysVRegisterPlan(mapping, used)
+
+
+
+def verify_machine_allocation(allocation: MachineRegisterAllocation) -> None:
+    """Reject incomplete, out-of-range, or interference-violating allocations."""
+    if not isinstance(allocation, MachineRegisterAllocation):
+        raise TypeError("allocation must be a MachineRegisterAllocation")
+    if allocation.register_count < 1:
+        raise ValueError("allocation register_count must be positive")
+    assigned = set(allocation.registers)
+    spilled = set(allocation.spills)
+    if assigned & spilled:
+        raise ValueError("a virtual register cannot be both allocated and spilled")
+    if assigned | spilled != set(allocation.interference):
+        raise ValueError("allocation must classify every interference-graph register")
+    for register, colour in allocation.registers.items():
+        if not isinstance(colour, int) or isinstance(colour, bool) or not 0 <= colour < allocation.register_count:
+            raise ValueError(f"invalid colour for virtual register {register.id}")
+        for neighbour in allocation.interference[register]:
+            if neighbour in allocation.registers and allocation.registers[neighbour] == colour:
+                raise ValueError(
+                    f"interfering virtual registers {register.id} and {neighbour.id} share colour {colour}"
+                )
