@@ -11,6 +11,40 @@ from compiler import compile_function_to_nasm
 
 @unittest.skipUnless(shutil.which("nasm") and shutil.which("ld"), "NASM and GNU ld are required")
 class NASMAssemblyIntegrationTests(unittest.TestCase):
+    def assemble_link_and_run(self, assembly, wrapper, expected=0):
+        complete_assembly = assembly + "\\n" + wrapper
+        with tempfile.TemporaryDirectory() as directory:
+            asm_path = pathlib.Path(directory) / "program.asm"
+            obj_path = pathlib.Path(directory) / "program.o"
+            exe_path = pathlib.Path(directory) / "program"
+            asm_path.write_text(complete_assembly, encoding="utf-8")
+            assembled = subprocess.run(
+                ["nasm", "-f", "elf64", str(asm_path), "-o", str(obj_path)],
+                text=True, capture_output=True, check=False,
+            )
+            self.assertEqual(
+                assembled.returncode, 0,
+                msg=f"NASM rejected generated assembly:\\n{assembled.stderr}\\n{complete_assembly}",
+            )
+            self.assertTrue(obj_path.is_file())
+            self.assertGreater(obj_path.stat().st_size, 0)
+
+            linked = subprocess.run(
+                ["ld", "-o", str(exe_path), str(obj_path)],
+                text=True, capture_output=True, check=False,
+            )
+            self.assertEqual(
+                linked.returncode, 0,
+                msg=f"GNU ld rejected generated object:\\n{linked.stderr}",
+            )
+            executed = subprocess.run(
+                [str(exe_path)], text=True, capture_output=True, check=False,
+            )
+            self.assertEqual(
+                executed.returncode, expected,
+                msg=f"native Y program exited {executed.returncode}, expected {expected}",
+            )
+
     def test_generated_y_function_assembles_links_and_executes(self):
         source = """
         fn calculate(a: i32, b: i32) -> i32 {
@@ -38,38 +72,68 @@ _start:
     mov edi, 1
     syscall
 """
-        complete_assembly = assembly + wrapper
-        with tempfile.TemporaryDirectory() as directory:
-            asm_path = pathlib.Path(directory) / "calculate.asm"
-            obj_path = pathlib.Path(directory) / "calculate.o"
-            exe_path = pathlib.Path(directory) / "calculate"
-            asm_path.write_text(complete_assembly, encoding="utf-8")
-            assembled = subprocess.run(
-                ["nasm", "-f", "elf64", str(asm_path), "-o", str(obj_path)],
-                text=True, capture_output=True, check=False,
-            )
-            self.assertEqual(
-                assembled.returncode, 0,
-                msg=f"NASM rejected generated assembly:\n{assembled.stderr}\n{complete_assembly}",
-            )
-            self.assertTrue(obj_path.is_file())
-            self.assertGreater(obj_path.stat().st_size, 0)
+        self.assemble_link_and_run(assembly, wrapper)
 
-            linked = subprocess.run(
-                ["ld", "-o", str(exe_path), str(obj_path)],
-                text=True, capture_output=True, check=False,
-            )
-            self.assertEqual(
-                linked.returncode, 0,
-                msg=f"GNU ld rejected generated object:\n{linked.stderr}",
-            )
-            executed = subprocess.run(
-                [str(exe_path)], text=True, capture_output=True, check=False,
-            )
-            self.assertEqual(
-                executed.returncode, 0,
-                msg="native Y function returned an unexpected result",
-            )
+    def test_loop_backedge_executes_with_correct_phi_values(self):
+        source = """
+        fn sum_to(n: i32) -> i32 {
+            var i = 0;
+            var total = 0;
+            while (i < n) {
+                total = total + i;
+                i = i + 1;
+            }
+            return total;
+        }
+        """
+        assembly = compile_function_to_nasm(source, "sum_to")
+        wrapper = """
+global _start
+_start:
+    mov edi, 10
+    call sum_to
+    cmp eax, 45
+    jne .failure
+    mov eax, 60
+    xor edi, edi
+    syscall
+.failure:
+    mov eax, 60
+    mov edi, 2
+    syscall
+"""
+        self.assemble_link_and_run(assembly, wrapper)
+
+    def test_signed_division_and_remainder_execute(self):
+        source = """
+        fn quotient(a: i32, b: i32) -> i32 { return a / b; }
+        fn remainder(a: i32, b: i32) -> i32 { return a % b; }
+        """
+        quotient = compile_function_to_nasm(source, "quotient")
+        remainder = compile_function_to_nasm(source, "remainder")
+        # Both functions have unique labels; NASM accepts the two global symbols.
+        wrapper = """
+global _start
+_start:
+    mov edi, -29
+    mov esi, 5
+    call quotient
+    cmp eax, -5
+    jne .failure
+    mov edi, -29
+    mov esi, 5
+    call remainder
+    cmp eax, -4
+    jne .failure
+    mov eax, 60
+    xor edi, edi
+    syscall
+.failure:
+    mov eax, 60
+    mov edi, 3
+    syscall
+"""
+        self.assemble_link_and_run(quotient + remainder, wrapper)
 
 
 if __name__ == "__main__":
