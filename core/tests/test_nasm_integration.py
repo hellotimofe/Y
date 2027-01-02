@@ -137,6 +137,50 @@ _start:
 """
         self.assemble_link_and_run(assembly, wrapper)
 
+    def test_allocated_emitter_materializes_spills_and_executes(self):
+        values = tuple(VirtualRegister(index, "int") for index in range(6))
+        accumulator = VirtualRegister(6, "int")
+        instructions = [
+            MachineInstruction("const", (reg, Immediate(index + 1, "int")))
+            for index, reg in enumerate(values)
+        ]
+        instructions.append(MachineInstruction("add", (accumulator, values[1], values[2])))
+        current = accumulator
+        next_id = 7
+        for reg in values[3:]:
+            result = VirtualRegister(next_id, "int")
+            instructions.append(MachineInstruction("add", (result, current, reg)))
+            current = result
+            next_id += 1
+        result = VirtualRegister(next_id, "int")
+        instructions.append(MachineInstruction("add", (result, current, values[0])))
+        function = MachineFunction(
+            name="allocated_spill_sum",
+            params=(),
+            return_type="int",
+            entry=0,
+            blocks=(MachineBlock(
+                0, tuple(instructions), MachineTerminator("return", (result,))
+            ),),
+            virtual_register_count=next_id + 1,
+        )
+        assembly = emit_x86_64_nasm_allocated(function)
+        wrapper = """
+global _start
+_start:
+    call allocated_spill_sum
+    cmp eax, 21
+    jne .failure
+    mov eax, 60
+    xor edi, edi
+    syscall
+.failure:
+    mov eax, 60
+    mov edi, 63
+    syscall
+"""
+        self.assemble_link_and_run(assembly, wrapper)
+
     def test_allocated_register_indirect_memory_load_store_execute(self):
         pointer = VirtualRegister(0, "ptr")
         value = VirtualRegister(1, "int")
