@@ -255,8 +255,6 @@ def emit_x86_64_nasm(function: MachineFunction) -> str:
 
     if string_data:
         lines += ["section .rodata", *string_data, "section .text"]
-    if string_data:
-        lines += ["section .rodata", *string_data, "section .text"]
     return "\n".join(lines) + "\n"
 
 
@@ -518,4 +516,6 @@ def emit_x86_64_nasm_allocated(function: MachineFunction) -> str:
             lines.append("    ud2")
         else:
             raise X64EmitError(f"unsupported terminator '{term.opcode}'")
+    if string_data:
+        lines += ["section .rodata", *string_data, "section .text"]
     return "\n".join(lines) + "\n"
