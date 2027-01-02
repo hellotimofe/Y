@@ -235,11 +235,18 @@ def emit_x86_64_nasm_allocated(function: MachineFunction) -> str:
     the stack-home emitter is still the general correctness fallback.
     """
     from machine_regalloc import allocate_machine_registers, map_allocation_to_sysv
+    from machine_spills import insert_machine_spills
 
     verify_machine_function(function)
     allocation = allocate_machine_registers(function, register_count=5)
+    spill_frame_size = 0
     if allocation.spills:
-        raise X64EmitError("allocated emitter requires a spill-free function")
+        spill_result = insert_machine_spills(function, allocation.spills, stack_alignment=16)
+        function = spill_result.function
+        spill_frame_size = spill_result.frame_size
+        allocation = allocate_machine_registers(function, register_count=5)
+        if allocation.spills:
+            raise X64EmitError("spill rewriting still exceeds the physical register budget")
     plan = map_allocation_to_sysv(allocation)
     registers = plan.physical_registers
 
@@ -255,8 +262,9 @@ def emit_x86_64_nasm_allocated(function: MachineFunction) -> str:
         lines.append(f"    push {reg}")
     # SysV requires rsp to be 16-byte aligned immediately before CALL.
     padding = 8 if len(plan.used_callee_saved) % 2 else 0
-    if padding:
-        lines.append("    sub rsp, 8")
+    stack_adjustment = spill_frame_size + padding
+    if stack_adjustment:
+        lines.append(f"    sub rsp, {stack_adjustment}")
 
     for index, param in enumerate(function.params):
         if index >= len(ARG_REGISTERS):
@@ -280,7 +288,11 @@ def emit_x86_64_nasm_allocated(function: MachineFunction) -> str:
         if not isinstance(mem, MemoryOperand) or mem.size != 8:
             raise X64EmitError("allocated memory operations require an 8-byte memory operand")
         if mem.base is None and mem.index is None:
-            raise X64EmitError("allocated emitter requires a register-based memory address")
+            if mem.displacement >= 0:
+                raise X64EmitError("frame-relative spill operands require a negative displacement")
+            # Spill slots are below saved callee registers in the rbp frame.
+            offset = len(plan.used_callee_saved) * 8 + abs(mem.displacement)
+            return f"[rbp - {offset}]"
         parts = []
         if mem.base is not None:
             parts.append(phys(mem.base))
@@ -398,8 +410,8 @@ def emit_x86_64_nasm_allocated(function: MachineFunction) -> str:
         elif term.opcode == "return":
             if term.operands:
                 lines.append(f"    mov rax, {phys(term.operands[0])}")
-            if padding:
-                lines.append("    add rsp, 8")
+            if stack_adjustment:
+                lines.append(f"    add rsp, {stack_adjustment}")
             for reg in reversed(plan.used_callee_saved):
                 lines.append(f"    pop {reg}")
             lines += ["    mov rsp, rbp", "    pop rbp", "    ret"]
