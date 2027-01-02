@@ -201,3 +201,8 @@ The NASM integration test now goes beyond object generation: CI appends a small 
 ### Expanded native execution regression coverage
 
 The Linux NASM integration suite now executes three end-to-end cases: the original arithmetic/conditional function, a loop with back-edge phi values, and signed integer division/remainder. Each case compiles Y source through the compiler pipeline, assembles and links the emitted NASM, then checks the native process exit status. The expanded suite is running in GitHub Actions; its result must be checked before treating these cases as verified. This remains a Linux x86-64 subset and does not add a general program entry point, runtime, string support, or Windows backend.
+
+
+### Native signed division semantics
+
+The x86-64 emitter now corrects the hardware `idiv` truncation result to match Y's reference semantics: integer division rounds down (floor division), and remainder follows the corresponding modulo result. When dividend and divisor signs differ and the hardware remainder is non-zero, generated code adjusts the quotient down by one and adds the divisor to the remainder. The native integration test covers `-29 / 5 == -6` and `-29 % 5 == 1`. CI verification is pending.
