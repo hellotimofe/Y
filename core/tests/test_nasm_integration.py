@@ -429,7 +429,7 @@ _start:
         self.assertIn("section .rodata", assembly)
         self.assertNotIn("extern printf", assembly)
         self.assemble_link_and_run(
-            assembly, "", expected=0, expected_stdout="Hello, Y!\\n"
+            assembly, "", expected=0, expected_stdout="Hello, Y!\n"
         )
 
     def test_native_print_rejects_multiple_arguments(self):
