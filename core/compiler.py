@@ -294,20 +294,54 @@ print_string:
     push rbp
     mov rbp, rsp
     sub rsp, 16
-    mov rdx, [rdi]
-    lea rsi, [rdi + 8]
+    lea r8, [rdi + 8]
+    mov r9, [rdi]
+
+.payload:
+    test r9, r9
+    jz .newline_start
     mov eax, 1
     mov edi, 1
+    mov rsi, r8
+    mov rdx, r9
     syscall
+    cmp rax, -4
+    je .payload
+    test rax, rax
+    jle .write_failed
+    add r8, rax
+    sub r9, rax
+    jmp .payload
+
+.newline_start:
     mov byte [rbp - 1], 10
-    lea rsi, [rbp - 1]
-    mov edx, 1
+    lea r8, [rbp - 1]
+    mov r9d, 1
+.newline:
     mov eax, 1
     mov edi, 1
+    mov rsi, r8
+    mov rdx, r9
     syscall
+    cmp rax, -4
+    je .newline
+    test rax, rax
+    jle .write_failed
+    add r8, rax
+    sub r9, rax
+    jnz .newline
+
     mov rsp, rbp
     pop rbp
     ret
+
+.write_failed:
+    ; A zero-length write or any non-EINTR error is fatal in this
+    ; freestanding runtime; never silently truncate a Y string.
+    mov eax, 60
+    mov edi, 74
+    syscall
+    ud2
 """
 
 _INTEGER_PRINT_RUNTIME = r"""
