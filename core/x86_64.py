@@ -23,8 +23,8 @@ def emit_x86_64_nasm(function: MachineFunction) -> str:
 
     Supported: integer/bool constants, copies, arithmetic, comparisons, unary
     negation/not, frame-relative or register-indirect 64-bit loads/stores,
-    direct calls with up to six integer arguments, branches and returns.
-    Strings, indirect calls, and stack-passed call arguments are rejected.
+    direct calls with register and stack-passed integer arguments, branches and returns.
+    Strings and indirect calls are rejected.
     """
     verify_machine_function(function)
     if function.return_type not in {"int", "bool", "void"}:
@@ -231,8 +231,8 @@ def emit_x86_64_nasm(function: MachineFunction) -> str:
 def emit_x86_64_nasm_allocated(function: MachineFunction) -> str:
     """Emit allocated scalar code and register-indirect 64-bit memory operations.
 
-    Spills and frame-relative memory operands remain unsupported in this path;
-    the stack-home emitter is still the general correctness fallback.
+    Supports register and stack-passed System V arguments. The stack-home emitter
+    remains the broader correctness fallback for unsupported machine operations.
     """
     from machine_regalloc import allocate_machine_registers, map_allocation_to_sysv
     from machine_spills import insert_machine_spills
@@ -285,21 +285,30 @@ def emit_x86_64_nasm_allocated(function: MachineFunction) -> str:
         lines.append(f"    sub rsp, {stack_adjustment}")
 
     for index, param in enumerate(function.params):
-        if index >= len(ARG_REGISTERS):
-            raise X64EmitError("more than six parameters are not supported yet")
-        if param.type_name == "int":
+        if index < len(ARG_REGISTERS):
             source = ARG_REGISTERS[index]
-            source32 = {"rdi":"edi", "rsi":"esi", "rdx":"edx",
-                        "rcx":"ecx", "r8":"r8d", "r9":"r9d"}[source]
-            lines.append(f"    movsxd rax, {source32}")
-        elif param.type_name == "bool":
-            source8 = {"rdi":"dil", "rsi":"sil", "rdx":"dl",
-                       "rcx":"cl", "r8":"r8b", "r9":"r9b"}[ARG_REGISTERS[index]]
-            lines.append(f"    movzx eax, {source8}")
-        elif param.type_name == "ptr":
-            lines.append(f"    mov rax, {ARG_REGISTERS[index]}")
+            if param.type_name == "int":
+                source32 = {"rdi":"edi", "rsi":"esi", "rdx":"edx",
+                            "rcx":"ecx", "r8":"r8d", "r9":"r9d"}[source]
+                lines.append(f"    movsxd rax, {source32}")
+            elif param.type_name == "bool":
+                source8 = {"rdi":"dil", "rsi":"sil", "rdx":"dl",
+                           "rcx":"cl", "r8":"r8b", "r9":"r9b"}[source]
+                lines.append(f"    movzx eax, {source8}")
+            elif param.type_name == "ptr":
+                lines.append(f"    mov rax, {source}")
+            else:
+                raise X64EmitError("allocated emitter supports integer/bool/pointer parameters")
         else:
-            raise X64EmitError("allocated emitter supports integer/bool/pointer parameters")
+            # At function entry, [rbp+16] is the first stack-passed argument.
+            stack_offset = 16 + (index - len(ARG_REGISTERS)) * 8
+            lines.append(f"    mov rax, [rbp + {stack_offset}]")
+            if param.type_name == "int":
+                lines.append("    movsxd rax, eax")
+            elif param.type_name == "bool":
+                lines.append("    movzx eax, al")
+            elif param.type_name != "ptr":
+                raise X64EmitError("allocated emitter supports integer/bool/pointer parameters")
         lines.append(f"    mov {phys(param)}, rax")
 
     def memory_address(mem):
@@ -405,13 +414,21 @@ def emit_x86_64_nasm_allocated(function: MachineFunction) -> str:
                 callee, destination, *arguments = args
                 if not isinstance(callee, str):
                     raise X64EmitError("indirect calls are not supported")
-                if len(arguments) > len(ARG_REGISTERS):
-                    raise X64EmitError("calls with more than six arguments are not supported")
-                for index, argument in enumerate(arguments):
+                for argument in arguments:
                     if not isinstance(argument, VirtualRegister):
                         raise X64EmitError("call arguments must be virtual registers")
+                stack_arguments = arguments[len(ARG_REGISTERS):]
+                stack_bytes = ((len(stack_arguments) * 8 + 15) // 16) * 16
+                if stack_bytes:
+                    lines.append(f"    sub rsp, {stack_bytes}")
+                    for index, argument in enumerate(stack_arguments):
+                        lines.append(f"    mov rax, {phys(argument)}")
+                        lines.append(f"    mov [rsp + {index * 8}], rax")
+                for index, argument in enumerate(arguments[:len(ARG_REGISTERS)]):
                     lines.append(f"    mov {ARG_REGISTERS[index]}, {phys(argument)}")
                 lines.append(f"    call {callee}")
+                if stack_bytes:
+                    lines.append(f"    add rsp, {stack_bytes}")
                 if destination is not None:
                     lines.append(f"    mov {phys(destination)}, rax")
             else:
