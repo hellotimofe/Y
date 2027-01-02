@@ -102,15 +102,16 @@ class X86_64EmitterTests(unittest.TestCase):
         with self.assertRaisesRegex(X64EmitError, "did not converge"):
             emit_x86_64_nasm_allocated(fn)
 
-    def test_rejects_string_immediate(self):
+    def test_emits_length_prefixed_string_immediate(self):
         value = VirtualRegister(0, "string")
         fn = MachineFunction("text", (), "string", 0, (
             MachineBlock(0, (
                 MachineInstruction("const", (value, Immediate("hello", "string"))),
             ), MachineTerminator("return", (value,))),
         ), 1)
-        with self.assertRaises(X64EmitError):
-            emit_x86_64_nasm(fn)
+        assembly = emit_x86_64_nasm(fn)
+        self.assertIn(".Ltext_str_0: dq 5", assembly)
+        self.assertIn("db 104, 101, 108, 108, 111, 0", assembly)
 
     def test_rejects_too_many_parameters(self):
         params = tuple(VirtualRegister(i) for i in range(7))
