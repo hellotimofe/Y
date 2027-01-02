@@ -256,3 +256,7 @@ Added `emit_x86_64_nasm_allocated` and `compile_function_to_allocated_nasm`. The
 
 
 A freestanding Linux integration test now assembles, links, and executes a Y function compiled through `compile_function_to_allocated_nasm`, checking the computed result. This verifies the first allocation-aware arithmetic path end to end; broader allocated control flow, spills, memory operations, and division still need coverage/support.
+
+### Allocated native division and remainder
+
+Extended the allocation-aware System V x86-64 emitter to support integer division and modulo. It uses reserved scratch registers for the architectural `rax`/`rdx` division sequence while allocated values remain in callee-saved registers. It also applies Y's floor-division correction when the signed operands have opposite signs and the remainder is non-zero. Added freestanding Linux native execution coverage for allocated quotient and remainder functions with negative operands. The corresponding GitHub Actions runs are pending; this feature must not be considered CI-verified until those runs complete successfully. The allocated path still rejects spills and memory operations, and broader ABI edge cases (including division overflow and divide-by-zero trap policy) need explicit language-level specification and tests.
