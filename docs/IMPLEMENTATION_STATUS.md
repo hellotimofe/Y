@@ -230,3 +230,8 @@ The NASM integration test now goes beyond object generation: CI appends a small 
 ### Expanded native execution regression coverage
 
 Expanded `core/tests/test_nasm_integration.py` from one arithmetic smoke test to three native execution tests. In addition to the existing conditional arithmetic function, CI now attempts to compile, assemble, link and execute a loop that carries values across a back-edge phi, plus signed division and remainder cases. The tests check results through freestanding Linux process exit status. This increases coverage of CFG lowering, phi resolution and x86-64 arithmetic, but remains a narrow Linux x86-64 validation slice. The new GitHub Actions run is pending at the time of this documentation update; no passing result is claimed yet.
+
+
+### Native signed division semantic correction
+
+Fixed a native-backend semantic mismatch: x86-64 `idiv` truncates toward zero, whereas Y's reference evaluator uses floor division. The emitter now adjusts quotient and remainder when operand signs differ and the remainder is non-zero. Native regression assertions now check `-29 / 5 == -6` and `-29 % 5 == 1`. The fix is committed; its CI run is pending.
