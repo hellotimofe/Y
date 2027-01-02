@@ -132,6 +132,50 @@ _start:
 """
         self.assemble_link_and_run(assembly, wrapper)
 
+    def test_allocated_signed_division_and_remainder_execute(self):
+        source = """
+        fn allocated_quotient(a: i32, b: i32) -> i32 { return a / b; }
+        fn allocated_remainder(a: i32, b: i32) -> i32 { return a % b; }
+        """
+        quotient = compile_function_to_allocated_nasm(source, "allocated_quotient")
+        remainder = compile_function_to_allocated_nasm(source, "allocated_remainder")
+        wrapper = """
+global _start
+_start:
+    mov edi, -29
+    mov esi, 5
+    call allocated_quotient
+    cmp eax, -6
+    jne .quotient_failure
+    mov edi, -29
+    mov esi, 5
+    call allocated_remainder
+    cmp eax, 1
+    jne .remainder_failure
+    mov edi, 29
+    mov esi, -5
+    call allocated_quotient
+    cmp eax, -6
+    jne .quotient_failure
+    mov edi, 29
+    mov esi, -5
+    call allocated_remainder
+    cmp eax, -1
+    jne .remainder_failure
+    mov eax, 60
+    xor edi, edi
+    syscall
+.quotient_failure:
+    mov eax, 60
+    mov edi, 51
+    syscall
+.remainder_failure:
+    mov eax, 60
+    mov edi, 52
+    syscall
+"""
+        self.assemble_link_and_run(quotient + remainder, wrapper)
+
     def test_signed_division_and_remainder_execute(self):
         source = """
         fn quotient(a: i32, b: i32) -> i32 { return a / b; }
