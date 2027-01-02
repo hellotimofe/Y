@@ -101,23 +101,6 @@ def emit_x86_64_nasm(function: MachineFunction) -> str:
                 expression += f" + {mem.displacement}"
         return f"[{expression}]"
 
-    def memory_address(mem):
-        if not isinstance(mem, MemoryOperand) or mem.size != 8:
-            raise X64EmitError("allocated memory operations require an 8-byte memory operand")
-        if mem.base is None and mem.index is None:
-            raise X64EmitError("allocated emitter requires a register-based memory address")
-        parts = []
-        if mem.base is not None:
-            parts.append(phys(mem.base))
-        if mem.index is not None:
-            parts.append(f"{phys(mem.index)}*{mem.scale}")
-        expression = " + ".join(parts)
-        if mem.displacement < 0:
-            expression += f" - {abs(mem.displacement)}"
-        elif mem.displacement > 0:
-            expression += f" + {mem.displacement}"
-        return f"[{expression}]"
-
     for block in function.blocks:
         lines.append(f".L{function.name}_{block.id}:")
         for ins in block.instructions:
@@ -292,6 +275,23 @@ def emit_x86_64_nasm_allocated(function: MachineFunction) -> str:
         else:
             raise X64EmitError("allocated emitter supports integer/bool/pointer parameters")
         lines.append(f"    mov {phys(param)}, rax")
+
+    def memory_address(mem):
+        if not isinstance(mem, MemoryOperand) or mem.size != 8:
+            raise X64EmitError("allocated memory operations require an 8-byte memory operand")
+        if mem.base is None and mem.index is None:
+            raise X64EmitError("allocated emitter requires a register-based memory address")
+        parts = []
+        if mem.base is not None:
+            parts.append(phys(mem.base))
+        if mem.index is not None:
+            parts.append(f"{phys(mem.index)}*{mem.scale}")
+        expression = " + ".join(parts)
+        if mem.displacement < 0:
+            expression += f" - {abs(mem.displacement)}"
+        elif mem.displacement > 0:
+            expression += f" + {mem.displacement}"
+        return f"[{expression}]"
 
     for block in function.blocks:
         lines.append(f".L{function.name}_{block.id}:")
