@@ -252,6 +252,19 @@ def emit_x86_64_nasm_allocated(function: MachineFunction) -> str:
         spill_rounds += 1
     if allocation.spills:
         raise X64EmitError("spill rewriting did not converge within eight rounds")
+    # Also honor spill slots materialized by an earlier machine-IR pass.
+    frame_extent = spill_frame_size
+    for block in function.blocks:
+        for instruction in block.instructions:
+            for operand in instruction.operands:
+                if (isinstance(operand, MemoryOperand) and operand.base is None
+                        and operand.index is None and operand.displacement < 0):
+                    frame_extent = max(frame_extent, abs(operand.displacement))
+        for operand in block.terminator.operands:
+            if (isinstance(operand, MemoryOperand) and operand.base is None
+                    and operand.index is None and operand.displacement < 0):
+                frame_extent = max(frame_extent, abs(operand.displacement))
+    spill_frame_size = ((frame_extent + 15) // 16) * 16
     plan = map_allocation_to_sysv(allocation)
     registers = plan.physical_registers
 
