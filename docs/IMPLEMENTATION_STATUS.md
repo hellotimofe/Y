@@ -253,3 +253,6 @@ The machine allocation planner also now verifies that every graph value is eithe
 ## Allocation-aware x86-64 emission prototype
 
 Added `emit_x86_64_nasm_allocated` and `compile_function_to_allocated_nasm`. The new path consumes the machine allocation plan, uses System V callee-saved registers, saves/restores registers it uses, and pads the stack to preserve call alignment. Binary operations use reserved `rax` as a scratch to handle legal colour sharing with dying operands. This is an early scalar prototype: spill materialization, memory operations, division/modulo, and broader ABI/type support are not yet integrated. The original stack-home emitter remains the fallback.
+
+
+A freestanding Linux integration test now assembles, links, and executes a Y function compiled through `compile_function_to_allocated_nasm`, checking the computed result. This verifies the first allocation-aware arithmetic path end to end; broader allocated control flow, spills, memory operations, and division still need coverage/support.
