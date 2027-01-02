@@ -45,7 +45,8 @@ class X86_64EmitterTests(unittest.TestCase):
             ), MachineTerminator("return", (result,))),
         ), 2)
         asm = emit_x86_64_nasm(fn)
-        self.assertIn("mov [rbp - 8], rdi", asm)
+        self.assertIn("movsxd rax, edi", asm)
+        self.assertIn("mov [rbp - 8], rax", asm)
         self.assertIn("call callee", asm)
         self.assertIn("mov [rbp - 16], rax", asm)
 
