@@ -196,3 +196,8 @@ The CI workflow now installs NASM and runs `test_nasm_integration.py`. That test
 ### Native execution smoke test
 
 The NASM integration test now goes beyond object generation: CI appends a small freestanding Linux `_start` wrapper, assembles the generated Y function, links it with GNU `ld`, executes the resulting ELF64 program, and checks its exit status. The test calls a compiled Y function with two integer arguments and verifies the computed result (7 * 3 + 4 = 25). GitHub Actions run #126 passed the full regression suite, NASM installation, native assemble/link/execute integration test, and Hello Y check. This is a narrow Linux x86-64 smoke test, not yet a general executable driver or complete ABI/runtime.
+
+
+### Expanded native execution regression coverage
+
+The Linux NASM integration suite now executes three end-to-end cases: the original arithmetic/conditional function, a loop with back-edge phi values, and signed integer division/remainder. Each case compiles Y source through the compiler pipeline, assembles and links the emitted NASM, then checks the native process exit status. The expanded suite is running in GitHub Actions; its result must be checked before treating these cases as verified. This remains a Linux x86-64 subset and does not add a general program entry point, runtime, string support, or Windows backend.
