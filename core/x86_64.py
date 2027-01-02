@@ -59,7 +59,15 @@ def emit_x86_64_nasm(function: MachineFunction) -> str:
     for index, param in enumerate(function.params):
         if index >= len(ARG_REGISTERS):
             raise X64EmitError("more than six parameters are not supported yet")
-        lines.append(f"    mov {slot(param)}, {ARG_REGISTERS[index]}")
+        if param.type_name == "int":
+            # The Y integer ABI value is consumed as a signed 32-bit scalar.
+            # Upper argument-register bits are not a reliable sign extension.
+            lines.append(f"    movsxd rax, {ARG_REGISTERS[index].replace('r', 'e') if ARG_REGISTERS[index] not in {'r8', 'r9'} else ('r8d' if ARG_REGISTERS[index] == 'r8' else 'r9d')}")
+            lines.append(f"    mov {slot(param)}, rax")
+        else:
+            source = {"rdi":"dil", "rsi":"sil", "rdx":"dl", "rcx":"cl", "r8":"r8b", "r9":"r9b"}[ARG_REGISTERS[index]]
+            lines.append(f"    movzx eax, {source}")
+            lines.append(f"    mov {slot(param)}, rax")
 
     def load(reg, target="rax"):
         lines.append(f"    mov {target}, {slot(reg)}")
