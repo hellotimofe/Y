@@ -348,3 +348,10 @@ The stack-home x86-64 emitter now lowers the machine `concat` operation into a c
 An end-to-end regression test covers chained concatenation, an empty operand, and exact printed output. This is an initial process-lifetime allocation model: each concatenation maps a new page and there is no garbage collector or deallocator yet. Strings are still NUL-terminated rather than length-carrying, so embedded NUL bytes are not safely represented. Allocation failure currently returns a null pointer; structured runtime error handling is still needed. The allocated-register backend does not yet support string concatenation. Hosted verification for the newline-corrected test commit is pending.
 
 The concatenation runtime now checks length addition and page-rounding for unsigned overflow before calling `mmap`. If the requested mapping fails, the freestanding runtime exits with status 70 instead of returning a null pointer that could later be dereferenced. Regression coverage checks that these guards are present in emitted executable assembly; an actual forced kernel allocation failure is not currently injected by the test suite.
+
+
+### Native string equality and inequality
+
+The Linux x86-64 stack-home backend now compares string contents for `==` and `!=`, rather than comparing string pointer addresses. The emitter calls a freestanding `y_string_equal` helper that walks both NUL-terminated byte sequences and returns a boolean; inequality inverts that result. This supports comparisons between literals, copied string values, and concatenation results. An end-to-end regression test assembles, links, and executes a Y program that checks equal literals, unequal strings, and a concatenated string against a literal, then verifies exact output.
+
+This remains an interim NUL-terminated representation: embedded NUL bytes are not representable safely, comparisons are byte-wise (UTF-8 byte equality, not Unicode normalization), and the allocated-register backend still does not support string values. Hosted CI verification is required before treating this milestone as complete.
