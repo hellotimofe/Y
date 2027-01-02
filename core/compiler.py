@@ -220,7 +220,20 @@ y_string_concat:
 """
 
  
-_STRING_LENGTH_RUNTIME = r"""\nglobal y_string_length\ny_string_length:\n    xor eax, eax\n.scan:\n    cmp byte [rdi + rax], 0\n    je .done\n    inc rax\n    jmp .scan\n.done:\n    ret\n"""\n\n_STRING_EQUAL_RUNTIME = r"""
+_STRING_LENGTH_RUNTIME = r"""
+global y_string_length
+y_string_length:
+    xor eax, eax
+.scan:
+    cmp byte [rdi + rax], 0
+    je .done
+    inc rax
+    jmp .scan
+.done:
+    ret
+"""
+
+_STRING_EQUAL_RUNTIME = r"""
 global y_string_equal
 y_string_equal:
     xor eax, eax
@@ -344,7 +357,7 @@ def compile_executable_to_nasm(
     assembly = compile_program_to_nasm(source, allocated=allocated)
     # print is a built-in in the frontend. Supply its initial native implementation
     # as a freestanding Linux syscall helper, without linking a C runtime.
-    assembly += "\n" + _INTEGER_PRINT_RUNTIME + "\n" + _STRING_PRINT_RUNTIME + "\n" + _STRING_CONCAT_RUNTIME + "\n" + _STRING_EQUAL_RUNTIME
+    assembly += "\n" + _INTEGER_PRINT_RUNTIME + "\n" + _STRING_PRINT_RUNTIME + "\n" + _STRING_CONCAT_RUNTIME + "\n" + _STRING_EQUAL_RUNTIME + "\n" + _STRING_LENGTH_RUNTIME
     if entry.return_type == "int":
         exit_code = "    mov edi, eax"
     else:
