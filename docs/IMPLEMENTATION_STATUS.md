@@ -412,3 +412,11 @@ Both Linux x86-64 emitters now check integer division and remainder operands bef
 The reference interpreter continues to report division by zero as a `YError`; the current freestanding native runtime has no structured exception channel, so the native backend uses process exit statuses as an interim observable contract. Regression coverage assembles, links, and executes a zero-divisor program through both backends and checks status 73.
 
 This does not yet provide catchable runtime errors, source-positioned native diagnostics, or general checked-overflow guards for addition, subtraction, and multiplication. The signed 64-bit division-overflow guard is defensive for the native machine operation; the current frontend's integer-width and range enforcement remains a separate limitation.
+
+### Checked native signed arithmetic
+
+The Linux x86-64 stack-home and experimental allocated-register emitters now inspect the x86 overflow flag after signed integer addition, subtraction, multiplication, and negation. If the operation overflows the signed 64-bit machine range, the freestanding runtime exits with status **72** instead of allowing a wrapped result to continue. This uses the same interim native overflow status already used for the `INT64_MIN / -1` division case.
+
+Regression tests exercise overflow for all four operations in both emitters using full-width boundary operands. The tests are committed; hosted CI must pass before this milestone is considered verified.
+
+Scope: these guards currently enforce signed 64-bit machine arithmetic. The language frontend still needs consistent enforcement of declared `i32`, `i64`, and `u8` widths, including narrowing and conversion rules. The reference interpreter's arbitrary-precision Python integers also need to be brought into alignment with the specified checked integer model. There is no catchable overflow exception yet; native failures terminate the process with status 72.
