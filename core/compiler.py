@@ -155,6 +155,12 @@ def compile_program_to_nasm(source: str, *, allocated: bool = False) -> str:
 # Freestanding Linux runtime intrinsic: print one signed integer followed by a newline.
 # This helper uses only the Linux write syscall; it does not depend on libc.
 _STRING_CONCAT_RUNTIME = r"""
+section .bss
+align 8
+y_string_arena_next: resq 1
+y_string_arena_remaining: resq 1
+section .text
+
 global y_string_concat
 y_string_concat:
     push rbp
@@ -164,19 +170,44 @@ y_string_concat:
     push r13
     push r14
     push r15
-    sub rsp, 8
+    sub rsp, 24
     mov r12, rdi
     mov r13, rsi
     mov r15, [r12]
     mov rbx, [r13]
-    mov rsi, r15
-    add rsi, rbx
+
+    ; required = header + payload + trailing sentinel
+    mov rax, r15
+    add rax, rbx
     jc .failed
-    add rsi, 8
+    mov r14, rax
+    add r14, 9
     jc .failed
+    mov [rbp - 16], r14
+
+    ; Reuse the current arena when it has enough free bytes.
+    cmp qword [y_string_arena_remaining], r14
+    jb .new_arena
+    mov r14, [y_string_arena_next]
+    mov rax, [y_string_arena_remaining]
+    sub rax, [rbp - 16]
+    mov [y_string_arena_remaining], rax
+    mov rax, [rbp - 16]
+    add [y_string_arena_next], rax
+    jmp .copy
+
+.new_arena:
+    ; Allocate at least 64 KiB, rounded to whole pages. Existing arenas
+    ; remain mapped so previously returned string descriptors stay valid.
+    mov rsi, [rbp - 16]
+    cmp rsi, 65536
+    jae .round_pages
+    mov esi, 65536
+.round_pages:
     add rsi, 4095
     jc .failed
     and rsi, -4096
+    mov [rbp - 24], rsi
     xor edi, edi
     mov edx, 3
     mov r10d, 34
@@ -187,6 +218,14 @@ y_string_concat:
     test rax, rax
     js .failed
     mov r14, rax
+    mov rax, [rbp - 24]
+    sub rax, [rbp - 16]
+    mov [y_string_arena_remaining], rax
+    mov rax, r14
+    add rax, [rbp - 16]
+    mov [y_string_arena_next], rax
+
+.copy:
     mov rax, r15
     add rax, rbx
     mov [r14], rax
@@ -199,14 +238,14 @@ y_string_concat:
     rep movsb
     mov byte [rdi], 0
     mov rax, r14
-    add rsp, 8
+    add rsp, 24
     pop r15
     pop r14
     pop r13
-    pop r12
     pop rbx
     pop rbp
     ret
+
 .failed:
     mov eax, 60
     mov edi, 70
