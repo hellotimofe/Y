@@ -432,6 +432,24 @@ _start:
             assembly, "", expected=0, expected_stdout="Hello, Y!\n"
         )
 
+    def test_native_string_concatenation_executes(self):
+        source = """
+        fn main() -> i32 {
+            let greeting = "Hello, " + "Y!";
+            let combined = greeting + " Runtime";
+            print(combined);
+            print("A" + "" + "B");
+            return 0;
+        }
+        """
+        assembly = compile_executable_to_nasm(source)
+        self.assertIn("global y_string_concat", assembly)
+        self.assertIn("mov eax, 9", assembly)  # Linux mmap syscall
+        self.assemble_link_and_run(
+            assembly, "", expected=0,
+            expected_stdout="Hello, Y! Runtime\\nAB\\n"
+        )
+
     def test_native_print_rejects_multiple_arguments(self):
         source = """
         fn main() -> i32 {
