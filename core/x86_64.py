@@ -117,9 +117,8 @@ def emit_x86_64_nasm(function: MachineFunction) -> str:
                     label = f".L{function.name}_str_{dst.id}"
                     encoded = value.value.encode("utf-8")
                     byte_values = ", ".join(str(byte) for byte in encoded + bytes([0]))
-                    string_data.append(
-                        f"{label}: dq {len(encoded)}\\n    db {byte_values}"
-                    )
+                    string_data.append(f"{label}: dq {len(encoded)}")
+                    string_data.append(f"    db {byte_values}")
                     lines.append(f"    lea rax, [rel {label}]")
                     store(dst)
                 else:
