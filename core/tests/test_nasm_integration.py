@@ -177,6 +177,36 @@ _start:
 """
         self.assemble_link_and_run(assembly, wrapper)
 
+    def test_allocated_nested_direct_calls_execute(self):
+        source = """
+        fn allocated_add(a: i32, b: i32) -> i32 {
+            return a + b;
+        }
+        fn allocated_compute(x: i32) -> i32 {
+            let doubled = x * 2;
+            let combined = allocated_add(doubled, 5);
+            return combined + 1;
+        }
+        """
+        add_asm = compile_function_to_allocated_nasm(source, "allocated_add")
+        compute_asm = compile_function_to_allocated_nasm(source, "allocated_compute")
+        wrapper = """
+global _start
+_start:
+    mov edi, 10
+    call allocated_compute
+    cmp eax, 26
+    jne .failure
+    mov eax, 60
+    xor edi, edi
+    syscall
+.failure:
+    mov eax, 60
+    mov edi, 62
+    syscall
+"""
+        self.assemble_link_and_run(add_asm + compute_asm, wrapper)
+
     def test_allocated_signed_division_and_remainder_execute(self):
         source = """
         fn allocated_quotient(a: i32, b: i32) -> i32 { return a / b; }
