@@ -402,6 +402,20 @@ _start:
         self.assertNotIn("extern printf", assembly)
         self.assemble_link_and_run(assembly, "", expected=0, expected_stdout="-2048\n")
 
+    def test_native_print_handles_zero_positive_and_repeated_calls(self):
+        source = """
+        fn main() -> i32 {
+            print(0);
+            print(42);
+            print(-9);
+            return 0;
+        }
+        """
+        assembly = compile_executable_to_nasm(source)
+        self.assemble_link_and_run(
+            assembly, "", expected=0, expected_stdout="0\\n42\\n-9\\n"
+        )
+
     def test_native_print_rejects_multiple_arguments(self):
         source = """
         fn main() -> i32 {
