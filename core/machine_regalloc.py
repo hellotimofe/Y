@@ -162,12 +162,9 @@ def allocate_machine_registers(
                     graph.setdefault(other, set()).add(defined)
             current = (current - defs) | uses
         connect_live_set(current)
-    # Function parameters are simultaneously available at entry.
-    params = list(function.params)
-    for index, left in enumerate(params):
-        for right in params[index + 1:]:
-            graph.setdefault(left, set()).add(right)
-            graph.setdefault(right, set()).add(left)
+    # Parameters interfere only when their live ranges overlap. Treating every
+    # incoming parameter as simultaneously live needlessly spills functions
+    # with many parameters that are consumed at disjoint points or not at all.
 
     assigned, spilled = {}, set()
     for reg in sorted(graph, key=lambda item: (-len(graph[item]), item.id, item.type_name)):
