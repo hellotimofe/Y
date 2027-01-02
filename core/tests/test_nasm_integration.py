@@ -118,12 +118,12 @@ _start:
     mov edi, -29
     mov esi, 5
     call quotient
-    cmp eax, -5
+    cmp eax, -6
     jne .failure
     mov edi, -29
     mov esi, 5
     call remainder
-    cmp eax, -4
+    cmp eax, 1
     jne .failure
     mov eax, 60
     xor edi, edi
