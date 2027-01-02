@@ -6,7 +6,8 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
-from compiler import (compile_function_to_nasm, compile_function_to_allocated_nasm,\n                      compile_program_to_nasm, compile_executable_to_nasm, YNativeCompileError)
+from compiler import (compile_function_to_nasm, compile_function_to_allocated_nasm,
+                      compile_program_to_nasm, compile_executable_to_nasm, YNativeCompileError)
 from machine_ir import (
     Immediate, MachineBlock, MachineFunction, MachineInstruction,
     MachineTerminator, MemoryOperand, VirtualRegister,
