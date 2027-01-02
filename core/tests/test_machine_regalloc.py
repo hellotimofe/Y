@@ -7,7 +7,7 @@ from machine_ir import (
     Immediate, MachineBlock, MachineFunction, MachineInstruction,
     MachineTerminator, MemoryOperand, VirtualRegister,
 )
-from machine_regalloc import analyze_machine_liveness, allocate_machine_registers
+from machine_regalloc import (analyze_machine_liveness, allocate_machine_registers, map_allocation_to_sysv)
 
 
 class MachineRegisterAllocationTests(unittest.TestCase):
@@ -65,6 +65,29 @@ class MachineRegisterAllocationTests(unittest.TestCase):
         allocation = allocate_machine_registers(fn, register_count=2)
         self.assertTrue(allocation.spills)
         self.assertEqual(allocation.register_count, 2)
+
+
+    def test_sysv_mapping_uses_only_callee_saved_registers(self):
+        left, right, total = VirtualRegister(0), VirtualRegister(1), VirtualRegister(2)
+        fn = MachineFunction("abi", (), "int", 0, (
+            MachineBlock(0, (
+                MachineInstruction("const", (left, Immediate(2, "int"))),
+                MachineInstruction("const", (right, Immediate(3, "int"))),
+                MachineInstruction("add", (total, left, right)),
+            ), MachineTerminator("return", (total,))),
+        ), 3)
+        allocation = allocate_machine_registers(fn, register_count=3)
+        plan = map_allocation_to_sysv(allocation)
+        self.assertTrue(set(plan.physical_registers.values()) <=
+                        {"rbx", "r12", "r13", "r14", "r15"})
+        self.assertEqual(len(plan.used_callee_saved),
+                         len(set(plan.physical_registers.values())))
+
+    def test_sysv_mapping_rejects_more_than_five_colours(self):
+        from machine_regalloc import MachineRegisterAllocation
+        allocation = MachineRegisterAllocation({}, frozenset(), {}, 6)
+        with self.assertRaisesRegex(ValueError, "at most five"):
+            map_allocation_to_sysv(allocation)
 
     def test_rejects_unresolved_phis(self):
         from machine_ir import MachinePhi
