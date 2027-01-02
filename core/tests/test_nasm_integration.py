@@ -545,6 +545,23 @@ _start:
             expected_stdout="string comparisons passed\n"
         )
 
+    def test_native_string_length_returns_utf8_byte_count(self):
+        source = """
+        fn main() -> i32 {
+            print(len("Y"));
+            print(len("é"));
+            print(len("A" + "é"));
+            print(len(""));
+            return 0;
+        }
+        """
+        assembly = compile_executable_to_nasm(source)
+        self.assertIn("global y_string_length", assembly)
+        self.assemble_link_and_run(
+            assembly, "", expected=0, expected_stdout="1\\n2\\n3\\n0\\n"
+        )
+
+
 
 if __name__ == "__main__":
     unittest.main()
