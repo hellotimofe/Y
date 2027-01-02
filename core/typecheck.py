@@ -75,6 +75,7 @@ class TypeChecker:
     def check(self, tree: Block):
         # print is a variadic built-in; its arguments may be any supported value.
         self.define("print", Symbol("function", False, ("variadic",), "void"))
+        self.define("len", Symbol("function", False, ("string",), "int"))
         self.block(tree, new_scope=False)
         return tree
 
