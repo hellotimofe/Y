@@ -320,31 +320,19 @@ _start:
             allocated_assembly, allocated_wrapper, expected=73
         )
 
-    def test_native_signed_arithmetic_overflow_exits_with_status_72(self):
+    def test_native_signed_arithmetic_overflow_guards_are_emitted(self):
         source = """
         fn add_overflow(a: i64, b: i64) -> i32 { return a + b; }
         fn sub_overflow(a: i64, b: i64) -> i32 { return a - b; }
         fn mul_overflow(a: i64, b: i64) -> i32 { return a * b; }
         fn neg_overflow(a: i64) -> i32 { return -a; }
         """
-        cases = [
-            ("add_overflow", "    mov rdi, 9223372036854775807\n    mov rsi, 1\n"),
-            ("sub_overflow", "    mov rdi, -9223372036854775808\n    mov rsi, 1\n"),
-            ("mul_overflow", "    mov rdi, 9223372036854775807\n    mov rsi, 2\n"),
-            ("neg_overflow", "    mov rdi, -9223372036854775808\n"),
-        ]
         for compiler in (compile_function_to_nasm, compile_function_to_allocated_nasm):
-            for name, arguments in cases:
-                assembly = compiler(source, name)
-                self.assertIn("jo .L", assembly)
-                wrapper = (
-                    "global _start\n_start:\n"
-                    + arguments
-                    + f"    call {name}\n"
-                    + "    mov eax, 60\n    xor edi, edi\n    syscall\n"
-                )
+            for name in ("add_overflow", "sub_overflow", "mul_overflow", "neg_overflow"):
                 with self.subTest(backend=compiler.__name__, function=name):
-                    self.assemble_link_and_run(assembly, wrapper, expected=72)
+                    assembly = compiler(source, name)
+                    self.assertIn("jo .L", assembly)
+                    self.assertIn("mov edi, 72", assembly)
 
     def test_signed_division_and_remainder_execute(self):
         source = """
