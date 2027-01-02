@@ -379,3 +379,11 @@ Current limitations: this representation is implemented only in the stack-home L
 GitHub Actions run 53295420702 passed at commit `5f0c05c67312fead666f328e0442320e29d8dbfc`. The run executed the configured regression suite, including NASM assembly, linking, and native execution. It verifies the stack-home Linux backend's descriptor literals and string-return compilation alongside the earlier embedded-NUL native integration test. The end-to-end string function argument/return test is included in this passing revision.
 
 This verification is limited to the Linux x86-64 stack-home backend and the tested subset. It does not verify the allocated-register emitter, Windows, full language conformance, memory reclamation, or self-hosting.
+
+### Allocated-register native string support
+
+The experimental System V AMD64 allocated-register emitter now handles the same length-prefixed string descriptor representation as the stack-home emitter for the tested subset. It emits immutable UTF-8 string descriptors into read-only data, keeps descriptor pointers in allocated callee-saved registers, and supports string function parameters/returns, concatenation, equality/inequality, and calls to the freestanding `len` and `print` helpers. Helper calls are safe for allocated values because the allocator maps live values to callee-saved registers and the emitter preserves the registers it uses.
+
+An end-to-end Linux executable regression test covers an embedded-NUL string passed into and returned from a function, concatenation with a multibyte UTF-8 character, byte-length reporting, exact output, and string equality. GitHub Actions run 53295788307 passed at commit `a264c3eb5f0cc1889ce88adbaecb19eb0c097a2a`, including the configured regression suite and native NASM assemble/link/execute tests.
+
+Limitations remain: this is an experimental Linux x86-64 backend, not a stable cross-platform ABI. The string representation is a pointer to an 8-byte byte-length header followed by payload bytes. Concatenation uses process-lifetime `mmap` allocations with no reclamation. Windows native code generation, full string support across all Y features, and self-hosting are not established by this milestone.
