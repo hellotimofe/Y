@@ -211,3 +211,8 @@ The x86-64 emitter now corrects the hardware `idiv` truncation result to match Y
 ### Machine-level register allocation planning
 
 Added `machine_regalloc.py` with machine-IR block liveness and deterministic interference-graph colouring. Address base/index registers count as uses, and unresolved machine phis are rejected. The allocator returns abstract colour indices and an explicit spill set; it is **not yet connected to x86-64 emission**. Call-clobber constraints, physical register names, callee-save preservation, and spill integration remain future work.
+
+
+### Allocation-aware native emitter (prototype)
+
+The compiler now exposes `compile_function_to_allocated_nasm`, which runs the same typed IR/CFG/SSA pipeline, resolves machine phis, allocates virtual registers, maps them to System V callee-saved registers, and emits a physical-register NASM prototype. The emitter saves/restores used callee-saved registers and maintains 16-byte stack alignment around calls. It currently rejects spills, memory operations, division/modulo, and unsupported types; `compile_function_to_nasm` remains the stack-home fallback.
