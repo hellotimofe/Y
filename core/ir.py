@@ -85,7 +85,7 @@ class Lowerer:
         for scope in reversed(self.scopes):
             if name in scope:
                 return scope[name]
-        if name == "print":
+        if name in {"print", "len"}:
             return "function"
         if name in self.functions:
             return "function"
@@ -225,7 +225,9 @@ class Lowerer:
             callee = self.expr(node.callee)
             args = tuple(self.expr(arg) for arg in node.args)
             result = "void"
-            if isinstance(node.callee, Name) and node.callee.value in self.functions:
+            if isinstance(node.callee, Name) and node.callee.value == "len":
+                result = "int"
+            elif isinstance(node.callee, Name) and node.callee.value in self.functions:
                 result = self.functions[node.callee.value][1]
             return IRExpr("call", result, (callee,) + args, token=node.token)
         if isinstance(node, (ArrayLiteral, Index, Field, StructLiteral)):
