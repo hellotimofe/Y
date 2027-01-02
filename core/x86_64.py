@@ -158,11 +158,20 @@ def emit_x86_64_nasm(function: MachineFunction) -> str:
                     if op == "ne":
                         lines.append("    xor eax, 1")
                 elif op == "add":
-                    lines.append("    add rax, r11")
+                    label = f".L{function.name}_overflow_{block.id}_{len(lines)}"
+                    lines += ["    add rax, r11", f"    jo {label}_fail", f"    jmp {label}_done",
+                              f"{label}_fail:", "    mov eax, 60", "    mov edi, 72", "    syscall", "    ud2",
+                              f"{label}_done:"]
                 elif op == "sub":
-                    lines.append("    sub rax, r11")
+                    label = f".L{function.name}_overflow_{block.id}_{len(lines)}"
+                    lines += ["    sub rax, r11", f"    jo {label}_fail", f"    jmp {label}_done",
+                              f"{label}_fail:", "    mov eax, 60", "    mov edi, 72", "    syscall", "    ud2",
+                              f"{label}_done:"]
                 elif op == "mul":
-                    lines.append("    imul rax, r11")
+                    label = f".L{function.name}_overflow_{block.id}_{len(lines)}"
+                    lines += ["    imul rax, r11", f"    jo {label}_fail", f"    jmp {label}_done",
+                              f"{label}_fail:", "    mov eax, 60", "    mov edi, 72", "    syscall", "    ud2",
+                              f"{label}_done:"]
                 elif op in {"div", "mod"}:
                     # Y follows floor-division semantics (like the reference
                     # interpreter), while x86 idiv truncates toward zero.
@@ -213,7 +222,10 @@ def emit_x86_64_nasm(function: MachineFunction) -> str:
                 dst, src = args
                 load(src)
                 if op == "neg":
-                    lines.append("    neg rax")
+                    label = f".L{function.name}_neg_overflow_{block.id}_{len(lines)}"
+                    lines += ["    neg rax", f"    jo {label}_fail", f"    jmp {label}_done",
+                              f"{label}_fail:", "    mov eax, 60", "    mov edi, 72", "    syscall", "    ud2",
+                              f"{label}_done:"]
                 else:
                     lines.append("    test rax, rax")
                     lines.append("    sete al")
@@ -467,11 +479,20 @@ def emit_x86_64_nasm_allocated(function: MachineFunction) -> str:
                 elif string_comparison:
                     pass
                 elif op == "add":
-                    lines.append(f"    add rax, {rhs}")
+                    label = f".L{function.name}_allocated_overflow_{block.id}_{len(lines)}"
+                    lines += [f"    add rax, {rhs}", f"    jo {label}_fail", f"    jmp {label}_done",
+                              f"{label}_fail:", "    mov eax, 60", "    mov edi, 72", "    syscall", "    ud2",
+                              f"{label}_done:"]
                 elif op == "sub":
-                    lines.append(f"    sub rax, {rhs}")
+                    label = f".L{function.name}_allocated_overflow_{block.id}_{len(lines)}"
+                    lines += [f"    sub rax, {rhs}", f"    jo {label}_fail", f"    jmp {label}_done",
+                              f"{label}_fail:", "    mov eax, 60", "    mov edi, 72", "    syscall", "    ud2",
+                              f"{label}_done:"]
                 elif op == "mul":
-                    lines.append(f"    imul rax, {rhs}")
+                    label = f".L{function.name}_allocated_overflow_{block.id}_{len(lines)}"
+                    lines += [f"    imul rax, {rhs}", f"    jo {label}_fail", f"    jmp {label}_done",
+                              f"{label}_fail:", "    mov eax, 60", "    mov edi, 72", "    syscall", "    ud2",
+                              f"{label}_done:"]
                 else:
                     condition = {"eq":"e", "ne":"ne", "lt":"l",
                                  "le":"le", "gt":"g", "ge":"ge"}[op]
