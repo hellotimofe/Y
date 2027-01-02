@@ -159,31 +159,20 @@ global y_string_concat
 y_string_concat:
     push rbp
     mov rbp, rsp
+    push rbx
     push r12
     push r13
-    sub rsp, 16
+    push r14
+    push r15
+    sub rsp, 8
     mov r12, rdi
     mov r13, rsi
-    xor r8d, r8d
-.left_length:
-    cmp byte [r12 + r8], 0
-    je .right_length_start
-    inc r8
-    jmp .left_length
-.right_length_start:
-    xor r9d, r9d
-.right_length:
-    cmp byte [r13 + r9], 0
-    je .allocate
-    inc r9
-    jmp .right_length
-.allocate:
-    mov [rbp - 24], r8
-    mov [rbp - 32], r9
-    mov rsi, r8
-    add rsi, r9
+    mov r15, [r12]
+    mov rbx, [r13]
+    mov rsi, r15
+    add rsi, rbx
     jc .failed
-    add rsi, 1
+    add rsi, 8
     jc .failed
     add rsi, 4095
     jc .failed
@@ -197,19 +186,25 @@ y_string_concat:
     syscall
     test rax, rax
     js .failed
-    mov r10, rax
-    mov rdi, rax
-    mov rsi, r12
-    mov rcx, [rbp - 24]
+    mov r14, rax
+    mov rax, r15
+    add rax, rbx
+    mov [r14], rax
+    lea rdi, [r14 + 8]
+    lea rsi, [r12 + 8]
+    mov rcx, r15
     rep movsb
-    mov rsi, r13
-    mov rcx, [rbp - 32]
+    lea rsi, [r13 + 8]
+    mov rcx, rbx
     rep movsb
     mov byte [rdi], 0
-    mov rax, r10
-    add rsp, 16
+    mov rax, r14
+    add rsp, 8
+    pop r15
+    pop r14
     pop r13
     pop r12
+    pop rbx
     pop rbp
     ret
 .failed:
@@ -219,36 +214,37 @@ y_string_concat:
     ud2
 """
 
- 
 _STRING_LENGTH_RUNTIME = r"""
 global y_string_length
 y_string_length:
-    xor eax, eax
-.scan:
-    cmp byte [rdi + rax], 0
-    je .done
-    inc rax
-    jmp .scan
-.done:
+    mov rax, [rdi]
     ret
 """
 
 _STRING_EQUAL_RUNTIME = r"""
 global y_string_equal
 y_string_equal:
-    xor eax, eax
+    mov rax, [rdi]
+    cmp rax, [rsi]
+    jne .different
+    lea rdi, [rdi + 8]
+    lea rsi, [rsi + 8]
+    mov rcx, rax
 .compare:
+    test rcx, rcx
+    je .equal
     mov dl, [rdi]
     cmp dl, [rsi]
     jne .different
-    test dl, dl
-    je .equal
     inc rdi
     inc rsi
+    dec rcx
     jmp .compare
 .equal:
     mov eax, 1
+    ret
 .different:
+    xor eax, eax
     ret
 """
 
@@ -258,14 +254,8 @@ print_string:
     push rbp
     mov rbp, rsp
     sub rsp, 16
-    mov rsi, rdi
-    xor edx, edx
-.length:
-    cmp byte [rsi + rdx], 0
-    je .write
-    inc rdx
-    jmp .length
-.write:
+    mov rdx, [rdi]
+    lea rsi, [rdi + 8]
     mov eax, 1
     mov edi, 1
     syscall
