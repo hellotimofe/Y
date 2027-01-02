@@ -395,3 +395,12 @@ Replaced the one-mapping-per-concatenation implementation with a process-lifetim
 The allocator checks payload-length addition, descriptor-size addition, and page-rounding overflow, and exits with status 70 if mapping fails. A native integration test repeatedly concatenates 12,000 bytes through a function call, forcing multiple arena allocations, then checks the final byte length. The configured GitHub Actions run 53296571284 passed at commit `bd7a1aa1ee21944e64f0863ebc882c84550db01f`, including the complete regression suite, NASM assembly/link/execute tests, and Hello Y check.
 
 This reduces mapping frequency but does not reclaim memory: all arena mappings remain live until process exit. There is no garbage collector, reference counting, explicit free, or thread-safe allocator state. This is a single-threaded process-lifetime arena strategy, not a general-purpose memory manager.
+
+
+### Reliable native string output
+
+The freestanding Linux x86-64 `print_string` runtime now handles partial writes instead of assuming one `write` syscall consumes the complete string. It advances the buffer pointer and remaining byte count after each successful short write, retries when Linux returns `EINTR` (`-4`), and exits with status 74 on a zero-byte write or another write error rather than silently truncating output. The trailing newline is emitted through the same retry-safe loop.
+
+A native integration test assembles, links, and executes a 70,000-byte string literal, checks exact stdout, and verifies the retry/partial-write paths are present in emitted assembly. GitHub Actions run 53296912473 passed at commit `dcce2bb2bb63b7cc760be5eb61a7e08b0bcaacda`; the configured regression suite and Hello Y executable check both succeeded.
+
+This hardens string output for the Linux runtime only. Integer `print` still uses its earlier single-write implementation, and the runtime does not yet expose structured I/O errors to Y code.
