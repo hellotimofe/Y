@@ -242,6 +242,7 @@ y_string_concat:
     pop r15
     pop r14
     pop r13
+    pop r12
     pop rbx
     pop rbp
     ret
