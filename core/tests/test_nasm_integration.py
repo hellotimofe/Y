@@ -111,7 +111,6 @@ _start:
         """
         quotient = compile_function_to_nasm(source, "quotient")
         remainder = compile_function_to_nasm(source, "remainder")
-        # Both functions have unique labels; NASM accepts the two global symbols.
         wrapper = """
 global _start
 _start:
@@ -125,12 +124,42 @@ _start:
     call remainder
     cmp eax, 1
     jne .remainder_failure
+
+    mov edi, 29
+    mov esi, -5
+    call quotient
+    cmp eax, -6
+    jne .quotient_failure
+    mov edi, 29
+    mov esi, -5
+    call remainder
+    cmp eax, -1
+    jne .remainder_failure
+
+    mov edi, -29
+    mov esi, -5
+    call quotient
+    cmp eax, 5
+    jne .quotient_failure
+    mov edi, -29
+    mov esi, -5
+    call remainder
+    cmp eax, -4
+    jne .remainder_failure
+
+    mov edi, 29
+    mov esi, 5
+    call quotient
+    cmp eax, 5
+    jne .quotient_failure
+    mov edi, 29
+    mov esi, 5
+    call remainder
+    cmp eax, 4
+    jne .remainder_failure
+
     mov eax, 60
     xor edi, edi
-    syscall
-.failure:
-    mov eax, 60
-    mov edi, 3
     syscall
 .quotient_failure:
     mov eax, 60
