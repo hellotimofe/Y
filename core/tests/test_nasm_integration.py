@@ -359,5 +359,40 @@ _start:
         self.assemble_link_and_run(quotient + remainder, wrapper)
 
 
+    def test_allocated_stack_passed_function_parameter_executes(self):
+        source = """
+        fn add_seventh(a: i32, b: i32, c: i32, d: i32,
+                       e: i32, f: i32, g: i32) -> i32 {
+            return a + g;
+        }
+        """
+        assembly = compile_function_to_allocated_nasm(source, "add_seventh")
+        wrapper = """
+global _start
+_start:
+    mov edi, 35
+    mov esi, 2
+    mov edx, 3
+    mov ecx, 4
+    mov r8d, 5
+    mov r9d, 6
+    sub rsp, 16
+    mov qword [rsp], 7
+    call add_seventh
+    add rsp, 16
+    cmp eax, 42
+    jne .failure
+    mov eax, 60
+    xor edi, edi
+    syscall
+.failure:
+    mov eax, 60
+    mov edi, 71
+    syscall
+"""
+        self.assemble_link_and_run(assembly, wrapper)
+
+
+
 if __name__ == "__main__":
     unittest.main()
