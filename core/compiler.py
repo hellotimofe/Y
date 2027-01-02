@@ -189,7 +189,7 @@ def compile_executable_to_nasm(
     assembly = compile_program_to_nasm(source, allocated=allocated)
     # print is a built-in in the frontend. Supply its initial native implementation
     # as a freestanding Linux syscall helper, without linking a C runtime.
-    assembly += "\\n" + _INTEGER_PRINT_RUNTIME
+    assembly += "\n" + _INTEGER_PRINT_RUNTIME
     if entry.return_type == "int":
         exit_code = "    mov edi, eax"
     else:
