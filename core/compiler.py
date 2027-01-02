@@ -105,4 +105,4 @@ def compile_program_to_nasm(source: str, *, allocated: bool = False) -> str:
         machine_function = lower_ssa_to_machine(cfg_function, optimized_ssa)
         resolved_machine = resolve_machine_phis(machine_function)
         assembly.append(emitter(resolved_machine))
-    return "\\n".join(assembly)
+    return "\n".join(assembly)
