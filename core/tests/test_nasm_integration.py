@@ -438,8 +438,8 @@ _start:
             return value + "x";
         }
         fn main() -> i32 {
-            let value = "";
-            let i = 0;
+            var value = "";
+            var i = 0;
             while (i < 12000) {
                 value = append(value);
                 i = i + 1;
@@ -453,7 +453,7 @@ _start:
         self.assertIn("y_string_arena_remaining", assembly)
         self.assertIn("mov esi, 65536", assembly)
         self.assemble_link_and_run(
-            assembly, "", expected=0, expected_stdout="12000\\n"
+            assembly, "", expected=0, expected_stdout="12000\n"
         )
 
     def test_native_string_concatenation_executes(self):
