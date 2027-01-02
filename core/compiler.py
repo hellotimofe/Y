@@ -108,6 +108,50 @@ def compile_program_to_nasm(source: str, *, allocated: bool = False) -> str:
     return "\n".join(assembly)
 
 
+
+
+# Freestanding Linux runtime intrinsic: print one signed integer followed by a newline.
+# This helper uses only the Linux write syscall; it does not depend on libc.
+_INTEGER_PRINT_RUNTIME = r"""
+global print
+print:
+    push rbp
+    mov rbp, rsp
+    sub rsp, 64
+    lea rsi, [rbp - 1]
+    mov byte [rsi], 10
+    mov rax, rdi
+    xor r8d, r8d
+    test rax, rax
+    jns .digits
+    mov r8b, 1
+    neg rax
+.digits:
+    mov ecx, 10
+.convert:
+    xor edx, edx
+    div rcx
+    add dl, '0'
+    dec rsi
+    mov [rsi], dl
+    test rax, rax
+    jne .convert
+    test r8b, r8b
+    jz .write
+    dec rsi
+    mov byte [rsi], '-'
+.write:
+    lea rdx, [rbp - 1]
+    sub rdx, rsi
+    inc rdx
+    mov eax, 1
+    mov edi, 1
+    syscall
+    mov rsp, rbp
+    pop rbp
+    ret
+"""
+
 def compile_executable_to_nasm(
     source: str, *, entry_point: str = "main", allocated: bool = False
 ) -> str:
@@ -143,6 +187,9 @@ def compile_executable_to_nasm(
         )
 
     assembly = compile_program_to_nasm(source, allocated=allocated)
+    # print is a built-in in the frontend. Supply its initial native implementation
+    # as a freestanding Linux syscall helper, without linking a C runtime.
+    assembly += "\\n" + _INTEGER_PRINT_RUNTIME
     if entry.return_type == "int":
         exit_code = "    mov edi, eax"
     else:
