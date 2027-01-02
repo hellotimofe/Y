@@ -93,17 +93,12 @@ class X86_64EmitterTests(unittest.TestCase):
         self.assertIn("pop rbx", asm)
 
     def test_allocated_emitter_rejects_spills(self):
-        values = tuple(VirtualRegister(i) for i in range(3))
-        result = VirtualRegister(3)
-        fn = MachineFunction("pressure_alloc", (), "int", 0, (
+        values = tuple(VirtualRegister(i) for i in range(6))
+        fn = MachineFunction("pressure_alloc", values, "void", 0, (
             MachineBlock(0, (
-                MachineInstruction("const", (values[0], Immediate(1, "int"))),
-                MachineInstruction("const", (values[1], Immediate(2, "int"))),
-                MachineInstruction("const", (values[2], Immediate(3, "int"))),
-                MachineInstruction("add", (result, values[0], values[1])),
-                MachineInstruction("add", (result, result, values[2])),
-            ), MachineTerminator("return", (result,))),
-        ), 4)
+                MachineInstruction("call", ("callee", None, *values)),
+            ), MachineTerminator("return")),
+        ), 6)
         with self.assertRaisesRegex(X64EmitError, "spill-free"):
             emit_x86_64_nasm_allocated(fn)
 
