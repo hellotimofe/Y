@@ -18,7 +18,7 @@ from x86_64 import emit_x86_64_nasm_allocated
 
 @unittest.skipUnless(shutil.which("nasm") and shutil.which("ld"), "NASM and GNU ld are required")
 class NASMAssemblyIntegrationTests(unittest.TestCase):
-    def assemble_link_and_run(self, assembly, wrapper, expected=0):
+    def assemble_link_and_run(self, assembly, wrapper, expected=0, expected_stdout=""):
         complete_assembly = assembly + "\n" + wrapper
         with tempfile.TemporaryDirectory() as directory:
             asm_path = pathlib.Path(directory) / "program.asm"
@@ -399,7 +399,7 @@ _start:
         assembly = compile_executable_to_nasm(source)
         self.assertIn("mov eax, 1", assembly)  # Linux write syscall
         self.assertNotIn("extern printf", assembly)
-        self.assemble_link_and_run(assembly, "", expected=0, expected_stdout="-2048\\n")
+        self.assemble_link_and_run(assembly, "", expected=0, expected_stdout="-2048\n")
 
     def test_linux_executable_entry_point_returns_y_main_status(self):
         source = """
