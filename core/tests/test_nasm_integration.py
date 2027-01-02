@@ -7,6 +7,11 @@ import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 from compiler import compile_function_to_nasm, compile_function_to_allocated_nasm
+from machine_ir import (
+    Immediate, MachineBlock, MachineFunction, MachineInstruction,
+    MachineTerminator, MemoryOperand, VirtualRegister,
+)
+from x86_64 import emit_x86_64_nasm_allocated
 
 
 @unittest.skipUnless(shutil.which("nasm") and shutil.which("ld"), "NASM and GNU ld are required")
@@ -128,6 +133,46 @@ _start:
 .failure:
     mov eax, 60
     mov edi, 41
+    syscall
+"""
+        self.assemble_link_and_run(assembly, wrapper)
+
+    def test_allocated_register_indirect_memory_load_store_execute(self):
+        pointer = VirtualRegister(0, "ptr")
+        value = VirtualRegister(1, "int")
+        loaded = VirtualRegister(2, "int")
+        function = MachineFunction(
+            name="allocated_memory_roundtrip",
+            params=(pointer,),
+            return_type="int",
+            entry=0,
+            blocks=(MachineBlock(
+                0,
+                (
+                    MachineInstruction("const", (value, Immediate(77, "int"))),
+                    MachineInstruction("store", (MemoryOperand(base=pointer), value)),
+                    MachineInstruction("load", (loaded, MemoryOperand(base=pointer))),
+                ),
+                MachineTerminator("return", (loaded,)),
+            ),),
+            virtual_register_count=3,
+        )
+        assembly = emit_x86_64_nasm_allocated(function)
+        wrapper = """
+global _start
+_start:
+    sub rsp, 16
+    lea rdi, [rsp]
+    call allocated_memory_roundtrip
+    add rsp, 16
+    cmp eax, 77
+    jne .failure
+    mov eax, 60
+    xor edi, edi
+    syscall
+.failure:
+    mov eax, 60
+    mov edi, 61
     syscall
 """
         self.assemble_link_and_run(assembly, wrapper)
