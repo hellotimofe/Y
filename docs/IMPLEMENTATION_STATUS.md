@@ -355,3 +355,10 @@ The concatenation runtime now checks length addition and page-rounding for unsig
 The Linux x86-64 stack-home backend now compares string contents for `==` and `!=`, rather than comparing string pointer addresses. The emitter calls a freestanding `y_string_equal` helper that walks both NUL-terminated byte sequences and returns a boolean; inequality inverts that result. This supports comparisons between literals, copied string values, and concatenation results. An end-to-end regression test assembles, links, and executes a Y program that checks equal literals, unequal strings, and a concatenated string against a literal, then verifies exact output.
 
 This remains an interim NUL-terminated representation: embedded NUL bytes are not representable safely, comparisons are byte-wise (UTF-8 byte equality, not Unicode normalization), and the allocated-register backend still does not support string values. GitHub Actions run 53276974460 passed at commit `4a0b707e228131b1566d4f95c9a691114c80a058`, including the full configured Python regression suite, NASM assembly/link/execute tests, and the Hello Y example.
+
+
+### String byte-length intrinsic
+
+Added a typed `len(string)` builtin to the reference type checker and interpreter, the typed IR, and the Linux x86-64 executable backend. It returns the number of UTF-8 bytes before the first NUL terminator. The native helper scans the current NUL-terminated representation and returns the byte count in the integer return register. Regression coverage checks ASCII, a multibyte UTF-8 character, concatenated strings, the empty string, wrong argument types, and wrong arity.
+
+This is a deliberately compatible stepping stone toward length-carrying strings, not the final representation: embedded NUL bytes still terminate the scan early, and the runtime does not yet store a length in each string value. The builtin is supported in the reference interpreter and the freestanding Linux executable path; the allocated-register backend and Windows backend are not covered.
