@@ -235,3 +235,8 @@ Expanded `core/tests/test_nasm_integration.py` from one arithmetic smoke test to
 ### Native signed division semantic correction
 
 Fixed a native-backend semantic mismatch: x86-64 `idiv` truncates toward zero, whereas Y's reference evaluator uses floor division. The emitter now adjusts quotient and remainder when operand signs differ and the remainder is non-zero. Native regression assertions now check `-29 / 5 == -6` and `-29 % 5 == 1`. The fix is committed; its CI run is pending.
+
+
+## Machine-level register allocation planning
+
+Added `core/machine_regalloc.py` with machine-IR live-in/live-out analysis, interference graph construction, deterministic greedy colouring, and explicit spill reporting. Address registers are included in memory-operand liveness. This is an allocation-plan milestone only: the current x86-64 emitter still uses stack homes, and the plan is not yet integrated. ABI call-clobber rules, callee-saved register preservation, physical register mapping, and allocation-aware spill emission remain incomplete.
