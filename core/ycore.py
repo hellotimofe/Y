@@ -327,6 +327,7 @@ class VM:
     def __init__(self): self.output=[]
     def run(self,tree):
         s=Scope(); s.define("print",lambda *xs:self.output.append("".join(map(self.display,xs))),False)
+        s.define("len",lambda value: len(value.encode("utf-8")),False)
         self.run_block(tree,s); return "".join(self.output)
     def display(self,x): return "null" if x is None else ("true" if x is True else "false" if x is False else str(x))
     def run_block(self,b,s):
