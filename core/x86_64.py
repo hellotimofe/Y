@@ -127,7 +127,22 @@ def emit_x86_64_nasm(function: MachineFunction) -> str:
                 elif op == "mul":
                     lines.append("    imul rax, r11")
                 elif op in {"div", "mod"}:
-                    lines += ["    cqo", "    idiv r11"]
+                    # Y follows floor-division semantics (like the reference
+                    # interpreter), while x86 idiv truncates toward zero.
+                    # Correct the quotient and remainder when signs differ.
+                    label = f".L{function.name}_floor_{block.id}_{len(lines)}"
+                    lines += [
+                        "    cqo",
+                        "    idiv r11",
+                        "    test rdx, rdx",
+                        f"    jz {label}_done",
+                        "    mov rcx, rdx",
+                        "    xor rcx, r11",
+                        f"    jns {label}_done",
+                        "    dec rax",
+                        "    add rdx, r11",
+                        f"{label}_done:",
+                    ]
                     if op == "mod":
                         lines.append("    mov rax, rdx")
                 else:
