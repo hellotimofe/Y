@@ -362,3 +362,6 @@ This remains an interim NUL-terminated representation: embedded NUL bytes are no
 Added a typed `len(string)` builtin to the reference type checker and interpreter, the typed IR, and the Linux x86-64 executable backend. It returns the number of UTF-8 bytes before the first NUL terminator. The native helper scans the current NUL-terminated representation and returns the byte count in the integer return register. Regression coverage checks ASCII, a multibyte UTF-8 character, concatenated strings, the empty string, wrong argument types, and wrong arity.
 
 This is a deliberately compatible stepping stone toward length-carrying strings, not the final representation: embedded NUL bytes still terminate the scan early, and the runtime does not yet store a length in each string value. The builtin is supported in the reference interpreter and the freestanding Linux executable path; the allocated-register backend and Windows backend are not covered.
+
+
+Hosted verification: GitHub Actions run 53277510929 passed at commit `53b13abcaf0ddd88967063075572a46e2dc476e2`. The run completed the configured Python regression suite, NASM assemble/link/execute tests, and Hello Y example successfully.
