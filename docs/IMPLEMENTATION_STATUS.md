@@ -297,3 +297,19 @@ The integration suite now includes a native executable test where one compiled Y
 Added `compile_executable_to_nasm(source, entry_point="main", allocated=False)`. It compiles the complete function translation unit and appends a freestanding Linux x86-64 `_start` stub. The entry function must take no parameters and return either an integer (`i32`/`i64`, used as the process exit status) or `void` (exit status zero). Invalid or missing entry functions are rejected explicitly. This creates a directly linkable executable entry point without a C runtime; it is Linux-specific and does not add command-line arguments, standard I/O, startup initialization, or a Windows PE entry point.
 
 Added native integration tests for integer-returning and void entry functions, plus a negative test for parameterized entry functions. The implementation and tests are committed; hosted CI verification is pending.
+
+
+### Linux executable-entry and command-line driver update
+
+The executable-entry generator and whole-program compiler now have native integration coverage. The first void-entry test exposed a frontend semantic rule: an explicit bare `return;` is currently typed as null rather than void. The test now uses an empty `void` function body, which follows the existing implicit-void-return convention. This is a test correction, not a claim that bare void returns are supported.
+
+Added `core/ycc.py`, a command-line driver for the experimental Linux x86-64 subset. It accepts a `.y` file, entry-function override, output path, optional allocated backend, and `--emit-asm` mode. The default path assembles with NASM and links a freestanding executable with GNU `ld`; no C compiler or C runtime is invoked. Added end-to-end CLI tests that build and run a Y program, emit assembly, and report missing input files. The CLI and its tests are committed; the latest hosted CI run must pass before this workflow is considered verified.
+
+Example (from the repository root):
+
+```sh
+python core/ycc.py core/examples/program.y -o build/program
+./build/program
+```
+
+The command-line driver is Linux x86-64 only. It does not yet provide standard I/O, command-line arguments to Y `main`, module linking, debug information, Windows PE output, or a complete runtime. The allocated backend remains experimental.
