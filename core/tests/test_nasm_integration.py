@@ -445,6 +445,8 @@ _start:
         assembly = compile_executable_to_nasm(source)
         self.assertIn("global y_string_concat", assembly)
         self.assertIn("mov eax, 9", assembly)  # Linux mmap syscall
+        self.assertIn("jc .failed", assembly)  # reject size arithmetic overflow
+        self.assertIn("mov edi, 70", assembly)  # fail-fast allocation error exit
         self.assemble_link_and_run(
             assembly, "", expected=0,
             expected_stdout="Hello, Y! Runtime\nAB\n"
