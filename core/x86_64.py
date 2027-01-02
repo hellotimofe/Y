@@ -255,6 +255,8 @@ def emit_x86_64_nasm(function: MachineFunction) -> str:
 
     if string_data:
         lines += ["section .rodata", *string_data, "section .text"]
+    if string_data:
+        lines += ["section .rodata", *string_data, "section .text"]
     return "\n".join(lines) + "\n"
 
 
@@ -330,10 +332,10 @@ def emit_x86_64_nasm_allocated(function: MachineFunction) -> str:
                 source8 = {"rdi":"dil", "rsi":"sil", "rdx":"dl",
                            "rcx":"cl", "r8":"r8b", "r9":"r9b"}[source]
                 lines.append(f"    movzx eax, {source8}")
-            elif param.type_name == "ptr":
+            elif param.type_name in {"ptr", "string"}:
                 lines.append(f"    mov rax, {source}")
             else:
-                raise X64EmitError("allocated emitter supports integer/bool/pointer parameters")
+                raise X64EmitError("allocated emitter supports integer/bool/pointer/string parameters")
         else:
             # At function entry, [rbp+16] is the first stack-passed argument.
             stack_offset = 16 + (index - len(ARG_REGISTERS)) * 8
@@ -342,8 +344,8 @@ def emit_x86_64_nasm_allocated(function: MachineFunction) -> str:
                 lines.append("    movsxd rax, eax")
             elif param.type_name == "bool":
                 lines.append("    movzx eax, al")
-            elif param.type_name != "ptr":
-                raise X64EmitError("allocated emitter supports integer/bool/pointer parameters")
+            elif param.type_name not in {"ptr", "string"}:
+                raise X64EmitError("allocated emitter supports integer/bool/pointer/string parameters")
         lines.append(f"    mov {phys(param)}, rax")
 
     def memory_address(mem):
@@ -367,20 +369,37 @@ def emit_x86_64_nasm_allocated(function: MachineFunction) -> str:
             expression += f" + {mem.displacement}"
         return f"[{expression}]"
 
+    string_data = []
     for block in function.blocks:
         lines.append(f".L{function.name}_{block.id}:")
         for ins in block.instructions:
             op, args = ins.opcode, ins.operands
             if op == "const":
                 dst, value = args
-                if not isinstance(value, Immediate) or value.type_name not in {"int", "bool"}:
-                    raise X64EmitError("allocated emitter supports integer/bool constants only")
-                lines.append(f"    mov {phys(dst)}, {int(value.value)}")
+                if not isinstance(value, Immediate):
+                    raise X64EmitError("allocated constant requires an immediate")
+                if value.type_name in {"int", "bool"}:
+                    lines.append(f"    mov {phys(dst)}, {int(value.value)}")
+                elif value.type_name == "string":
+                    label = f".L{function.name}_allocated_str_{dst.id}"
+                    encoded = value.value.encode("utf-8")
+                    byte_values = ", ".join(str(byte) for byte in encoded + bytes([0]))
+                    string_data.append(f"{label}: dq {len(encoded)}")
+                    string_data.append(f"    db {byte_values}")
+                    lines.append(f"    lea {phys(dst)}, [rel {label}]")
+                else:
+                    raise X64EmitError(f"allocated emitter does not support {value.type_name} constants")
             elif op in {"copy", "move"}:
                 dst, src = args
                 if not isinstance(src, VirtualRegister):
                     raise X64EmitError("copy source must be a virtual register")
                 lines.append(f"    mov {phys(dst)}, {phys(src)}")
+            elif op == "concat":
+                dst, left, right = args
+                if not isinstance(left, VirtualRegister) or not isinstance(right, VirtualRegister):
+                    raise X64EmitError("string concatenation operands must be virtual registers")
+                lines += [f"    mov rdi, {phys(left)}", f"    mov rsi, {phys(right)}",
+                          "    call y_string_concat", f"    mov {phys(dst)}, rax"]
             elif op in {"add", "sub", "mul", "div", "mod",
                         "eq", "ne", "lt", "le", "gt", "ge"}:
                 dst, left, right = args
@@ -391,10 +410,18 @@ def emit_x86_64_nasm_allocated(function: MachineFunction) -> str:
                     rhs = str(int(right.value))
                 else:
                     raise X64EmitError(f"unsupported right operand for {op}")
-                # Use reserved rax/r11/rdx as scratch. Allocated values live
-                # only in callee-saved registers, so fixed division registers
-                # cannot destroy another allocated value.
-                lines.append(f"    mov rax, {phys(left)}")
+                # Allocated values live only in callee-saved registers, so
+                # reserved caller-saved scratch registers are safe around calls.
+                string_comparison = (op in {"eq", "ne"} and left.type_name == "string"
+                                     and isinstance(right, VirtualRegister)
+                                     and right.type_name == "string")
+                if string_comparison:
+                    lines += [f"    mov rdi, {phys(left)}", f"    mov rsi, {phys(right)}",
+                              "    call y_string_equal"]
+                    if op == "ne":
+                        lines.append("    xor eax, 1")
+                else:
+                    lines.append(f"    mov rax, {phys(left)}")
                 if op in {"div", "mod"}:
                     lines.append(f"    mov r11, {rhs}")
                     label = f".L{function.name}_allocated_floor_{block.id}_{len(lines)}"
@@ -409,6 +436,8 @@ def emit_x86_64_nasm_allocated(function: MachineFunction) -> str:
                     ]
                     if op == "mod":
                         lines.append("    mov rax, rdx")
+                elif string_comparison:
+                    pass
                 elif op == "add":
                     lines.append(f"    add rax, {rhs}")
                 elif op == "sub":
