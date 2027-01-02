@@ -298,14 +298,25 @@ def emit_x86_64_nasm_allocated(function: MachineFunction) -> str:
                     rhs = str(int(right.value))
                 else:
                     raise X64EmitError(f"unsupported right operand for {op}")
-                if op in {"div", "mod"}:
-                    # Division needs fixed rax/rdx and is not yet safe when
-                    # those registers contain unrelated allocated values.
-                    raise X64EmitError("allocated division requires fixed-register constraints")
-                # Use reserved rax as a scratch so dst may legally share a
-                # colour with a dying operand without destroying it early.
+                # Use reserved rax/r11/rdx as scratch. Allocated values live
+                # only in callee-saved registers, so fixed division registers
+                # cannot destroy another allocated value.
                 lines.append(f"    mov rax, {phys(left)}")
-                if op == "add":
+                if op in {"div", "mod"}:
+                    lines.append(f"    mov r11, {rhs}")
+                    label = f".L{function.name}_allocated_floor_{block.id}_{len(lines)}"
+                    lines += [
+                        "    cqo", "    idiv r11", "    test rdx, rdx",
+                        f"    jz {label}_done", f"    js {label}_negative_remainder",
+                        "    test r11, r11", f"    jns {label}_done",
+                        f"    jmp {label}_adjust", f"{label}_negative_remainder:",
+                        "    test r11, r11", f"    js {label}_done",
+                        f"{label}_adjust:", "    dec rax", "    add rdx, r11",
+                        f"{label}_done:",
+                    ]
+                    if op == "mod":
+                        lines.append("    mov rax, rdx")
+                elif op == "add":
                     lines.append(f"    add rax, {rhs}")
                 elif op == "sub":
                     lines.append(f"    sub rax, {rhs}")
