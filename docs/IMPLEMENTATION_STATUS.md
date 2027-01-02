@@ -404,3 +404,11 @@ The freestanding Linux x86-64 `print_string` runtime now handles partial writes 
 A native integration test assembles, links, and executes a 70,000-byte string literal, checks exact stdout, and verifies the retry/partial-write paths are present in emitted assembly. GitHub Actions run 53296912473 passed at commit `dcce2bb2bb63b7cc760be5eb61a7e08b0bcaacda`; the configured regression suite and Hello Y executable check both succeeded.
 
 This hardens string output for the Linux runtime only. Integer `print` still uses its earlier single-write implementation, and the runtime does not yet expose structured I/O errors to Y code.
+
+### Native integer division guards
+
+Both Linux x86-64 emitters now check integer division and remainder operands before executing `idiv`. A zero divisor terminates the process with exit status **73**, avoiding an uncontrolled CPU divide exception. The signed 64-bit overflow case (`INT64_MIN / -1`) terminates with status **72**, matching the language's checked-arithmetic direction rather than allowing the processor exception. The guards are emitted by both the stack-home and experimental allocated-register backends.
+
+The reference interpreter continues to report division by zero as a `YError`; the current freestanding native runtime has no structured exception channel, so the native backend uses process exit statuses as an interim observable contract. Regression coverage assembles, links, and executes a zero-divisor program through both backends and checks status 73.
+
+This does not yet provide catchable runtime errors, source-positioned native diagnostics, or general checked-overflow guards for addition, subtraction, and multiplication. The signed 64-bit division-overflow guard is defensive for the native machine operation; the current frontend's integer-width and range enforcement remains a separate limitation.
