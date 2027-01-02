@@ -450,7 +450,7 @@ _start:
         self.assertIn("jle .write_failed", assembly)  # reject zero/error writes
         self.assertIn("sub r9, rax", assembly)  # continue after partial writes
         self.assemble_link_and_run(
-            assembly, "", expected=0, expected_stdout=("x" * 70000) + "\\n"
+            assembly, "", expected=0, expected_stdout=("x" * 70000) + "\n"
         )
 
     def test_native_string_concatenation_reuses_and_grows_arenas(self):
