@@ -179,7 +179,7 @@ class TypeChecker:
         elif isinstance(node, Return):
             if not self.function_returns:
                 self.error("return outside a function")
-            self.function_returns[-1].append("null" if node.value is None else self.expr(node.value))
+            self.function_returns[-1].append("void" if node.value is None else self.expr(node.value))
         elif isinstance(node, (Break, Continue)):
             if self.loop_depth == 0:
                 self.error(f"{'break' if isinstance(node, Break) else 'continue'} outside a loop")
