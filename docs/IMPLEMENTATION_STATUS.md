@@ -240,3 +240,8 @@ Fixed a native-backend semantic mismatch: x86-64 `idiv` truncates toward zero, w
 ## Machine-level register allocation planning
 
 Added `core/machine_regalloc.py` with machine-IR live-in/live-out analysis, interference graph construction, deterministic greedy colouring, and explicit spill reporting. Address registers are included in memory-operand liveness. This is an allocation-plan milestone only: the current x86-64 emitter still uses stack homes, and the plan is not yet integrated. ABI call-clobber rules, callee-saved register preservation, physical register mapping, and allocation-aware spill emission remain incomplete.
+
+
+### System V register mapping plan
+
+The machine allocator now has an explicit mapping from abstract colours to the five System V AMD64 callee-saved general-purpose registers (`rbx`, `r12`–`r15`). This avoids assigning live-across-call values to caller-clobbered registers in the proposed mapping. The plan reports which callee-saved registers would need preservation. No physical-register code emission or save/restore sequence is integrated yet; the existing emitter remains stack-home based.
