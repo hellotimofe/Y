@@ -505,7 +505,10 @@ def emit_x86_64_nasm_allocated(function: MachineFunction) -> str:
                 if target != phys(src):
                     lines.append(f"    mov {target}, {phys(src)}")
                 if op == "neg":
-                    lines.append(f"    neg {target}")
+                    label = f".L{function.name}_allocated_neg_overflow_{block.id}_{len(lines)}"
+                    lines += [f"    neg {target}", f"    jo {label}_fail", f"    jmp {label}_done",
+                              f"{label}_fail:", "    mov eax, 60", "    mov edi, 72", "    syscall", "    ud2",
+                              f"{label}_done:"]
                 else:
                     lines += [f"    test {target}, {target}", "    sete al",
                               "    movzx eax, al", f"    mov {target}, rax"]
