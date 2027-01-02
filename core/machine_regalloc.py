@@ -137,20 +137,31 @@ def allocate_machine_registers(
                 present |= _memory_uses(operand)
     graph = {reg: set() for reg in present}
 
+    def connect_live_set(values):
+        values = sorted(set(values), key=lambda item: (item.id, item.type_name))
+        for index, left in enumerate(values):
+            graph.setdefault(left, set())
+            for right in values[index + 1:]:
+                graph.setdefault(right, set())
+                graph[left].add(right)
+                graph[right].add(left)
+
     for block in function.blocks:
         current = set(live.live_out[block.id])
-        for reg in current:
-            graph.setdefault(reg, set())
+        connect_live_set(current)
         for ins in reversed(block.instructions):
             defs, uses = _instruction_roles(ins)
+            # Every value simultaneously live at an instruction boundary must
+            # have a distinct colour. This includes multiple operands used by
+            # one instruction, not only definitions versus live-out values.
+            connect_live_set((current - defs) | uses)
             for defined in defs:
                 graph.setdefault(defined, set())
                 for other in current - {defined}:
                     graph[defined].add(other)
                     graph.setdefault(other, set()).add(defined)
             current = (current - defs) | uses
-        for reg in current:
-            graph.setdefault(reg, set())
+        connect_live_set(current)
     # Function parameters are simultaneously available at entry.
     params = list(function.params)
     for index, left in enumerate(params):
