@@ -292,30 +292,31 @@ def emit_x86_64_nasm_allocated(function: MachineFunction) -> str:
                         "eq", "ne", "lt", "le", "gt", "ge"}:
                 dst, left, right = args
                 target = phys(dst)
-                if target != phys(left):
-                    lines.append(f"    mov {target}, {phys(left)}")
                 if isinstance(right, VirtualRegister):
                     rhs = phys(right)
                 elif isinstance(right, Immediate) and right.type_name == "int":
                     rhs = str(int(right.value))
                 else:
                     raise X64EmitError(f"unsupported right operand for {op}")
-                if op == "add":
-                    lines.append(f"    add {target}, {rhs}")
-                elif op == "sub":
-                    lines.append(f"    sub {target}, {rhs}")
-                elif op == "mul":
-                    lines.append(f"    imul {target}, {rhs}")
-                elif op in {"div", "mod"}:
+                if op in {"div", "mod"}:
                     # Division needs fixed rax/rdx and is not yet safe when
                     # those registers contain unrelated allocated values.
                     raise X64EmitError("allocated division requires fixed-register constraints")
+                # Use reserved rax as a scratch so dst may legally share a
+                # colour with a dying operand without destroying it early.
+                lines.append(f"    mov rax, {phys(left)}")
+                if op == "add":
+                    lines.append(f"    add rax, {rhs}")
+                elif op == "sub":
+                    lines.append(f"    sub rax, {rhs}")
+                elif op == "mul":
+                    lines.append(f"    imul rax, {rhs}")
                 else:
                     condition = {"eq":"e", "ne":"ne", "lt":"l",
                                  "le":"le", "gt":"g", "ge":"ge"}[op]
-                    lines += [f"    cmp {target}, {rhs}",
-                              f"    set{condition} al", "    movzx eax, al",
-                              f"    mov {target}, rax"]
+                    lines += [f"    cmp rax, {rhs}",
+                              f"    set{condition} al", "    movzx eax, al"]
+                lines.append(f"    mov {target}, rax")
             elif op in {"neg", "not"}:
                 dst, src = args
                 target = phys(dst)
