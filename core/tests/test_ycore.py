@@ -28,7 +28,7 @@ class CoreTests(unittest.TestCase):
         self.assertEqual(compile_and_run('print(len("Y")); print(len("é")); print(len("Aé"));'), '123')
 
     def test_string_len_counts_embedded_nul_utf8_bytes(self):
-        self.assertEqual(compile_and_run('print(len("A\\\\0B"));'), '3')
+        self.assertEqual(compile_and_run('print(len("A\\0B"));'), '3')
 
     def test_string_len_rejects_non_string(self):
         with self.assertRaisesRegex(YError, "argument 1 of 'len'"):
