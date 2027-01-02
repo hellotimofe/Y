@@ -167,8 +167,13 @@ y_string_concat:
 .allocate:
     mov [rbp - 24], r8
     mov [rbp - 32], r9
-    lea rsi, [r8 + r9 + 1]
+    mov rsi, r8
+    add rsi, r9
+    jc .failed
+    add rsi, 1
+    jc .failed
     add rsi, 4095
+    jc .failed
     and rsi, -4096
     xor edi, edi
     mov edx, 3
@@ -189,15 +194,16 @@ y_string_concat:
     rep movsb
     mov byte [rdi], 0
     mov rax, r10
-    jmp .done
-.failed:
-    xor eax, eax
-.done:
     add rsp, 16
     pop r13
     pop r12
     pop rbp
     ret
+.failed:
+    mov eax, 60
+    mov edi, 70
+    syscall
+    ud2
 """
 
 _STRING_PRINT_RUNTIME = r"""
