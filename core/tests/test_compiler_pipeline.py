@@ -52,10 +52,11 @@ class SourceToX86_64PipelineTests(unittest.TestCase):
         with self.assertRaisesRegex(YNativeCompileError, "was not found"):
             compile_function_to_nasm("fn present() -> i32 { return 1; }", "missing")
 
-    def test_rejects_native_unsupported_string_return(self):
+    def test_compiles_native_string_return(self):
         source = 'fn greeting() -> str { return "hello"; }'
-        with self.assertRaises(ValueError):
-            compile_function_to_nasm(source, "greeting")
+        assembly = compile_function_to_nasm(source, "greeting")
+        self.assertIn(".Lgreeting_str_", assembly)
+        self.assertIn("dq 5", assembly)
 
 
 if __name__ == "__main__":
