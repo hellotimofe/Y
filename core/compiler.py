@@ -148,6 +148,7 @@ y_string_concat:
     mov rbp, rsp
     push r12
     push r13
+    sub rsp, 16
     mov r12, rdi
     mov r13, rsi
     xor r8d, r8d
@@ -164,6 +165,8 @@ y_string_concat:
     inc r9
     jmp .right_length
 .allocate:
+    mov [rbp - 24], r8
+    mov [rbp - 32], r9
     lea rsi, [r8 + r9 + 1]
     add rsi, 4095
     and rsi, -4096
@@ -179,10 +182,10 @@ y_string_concat:
     mov r10, rax
     mov rdi, rax
     mov rsi, r12
-    mov rcx, r8
+    mov rcx, [rbp - 24]
     rep movsb
     mov rsi, r13
-    mov rcx, r9
+    mov rcx, [rbp - 32]
     rep movsb
     mov byte [rdi], 0
     mov rax, r10
@@ -190,6 +193,7 @@ y_string_concat:
 .failed:
     xor eax, eax
 .done:
+    add rsp, 16
     pop r13
     pop r12
     pop rbp
