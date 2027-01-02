@@ -11,6 +11,7 @@ from machine_ir import (
     Immediate, MachineBlock, MachineFunction, MachineInstruction,
     MachineTerminator, MemoryOperand, VirtualRegister,
 )
+from machine_spills import insert_machine_spills
 from x86_64 import emit_x86_64_nasm_allocated
 
 
@@ -138,38 +139,32 @@ _start:
         self.assemble_link_and_run(assembly, wrapper)
 
     def test_allocated_emitter_materializes_spills_and_executes(self):
-        values = tuple(VirtualRegister(index, "int") for index in range(6))
-        accumulator = VirtualRegister(6, "int")
-        instructions = [
-            MachineInstruction("const", (reg, Immediate(index + 1, "int")))
-            for index, reg in enumerate(values)
-        ]
-        instructions.append(MachineInstruction("add", (accumulator, values[1], values[2])))
-        current = accumulator
-        next_id = 7
-        for reg in values[3:]:
-            result = VirtualRegister(next_id, "int")
-            instructions.append(MachineInstruction("add", (result, current, reg)))
-            current = result
-            next_id += 1
-        result = VirtualRegister(next_id, "int")
-        instructions.append(MachineInstruction("add", (result, current, values[0])))
+        left = VirtualRegister(0, "int")
+        right = VirtualRegister(1, "int")
+        result = VirtualRegister(2, "int")
         function = MachineFunction(
             name="allocated_spill_sum",
             params=(),
             return_type="int",
             entry=0,
             blocks=(MachineBlock(
-                0, tuple(instructions), MachineTerminator("return", (result,))
+                0,
+                (
+                    MachineInstruction("const", (left, Immediate(12, "int"))),
+                    MachineInstruction("const", (right, Immediate(30, "int"))),
+                    MachineInstruction("add", (result, left, right)),
+                ),
+                MachineTerminator("return", (result,)),
             ),),
-            virtual_register_count=next_id + 1,
+            virtual_register_count=3,
         )
-        assembly = emit_x86_64_nasm_allocated(function)
+        spilled = insert_machine_spills(function, {left})
+        assembly = emit_x86_64_nasm_allocated(spilled.function)
         wrapper = """
 global _start
 _start:
     call allocated_spill_sum
-    cmp eax, 21
+    cmp eax, 42
     jne .failure
     mov eax, 60
     xor edi, edi
