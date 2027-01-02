@@ -240,13 +240,18 @@ def emit_x86_64_nasm_allocated(function: MachineFunction) -> str:
     verify_machine_function(function)
     allocation = allocate_machine_registers(function, register_count=5)
     spill_frame_size = 0
-    if allocation.spills:
-        spill_result = insert_machine_spills(function, allocation.spills, stack_alignment=16)
+    spill_rounds = 0
+    while allocation.spills and spill_rounds < 8:
+        spill_result = insert_machine_spills(
+            function, allocation.spills, stack_alignment=16,
+            base_offset=spill_frame_size,
+        )
         function = spill_result.function
         spill_frame_size = spill_result.frame_size
         allocation = allocate_machine_registers(function, register_count=5)
-        if allocation.spills:
-            raise X64EmitError("spill rewriting still exceeds the physical register budget")
+        spill_rounds += 1
+    if allocation.spills:
+        raise X64EmitError("spill rewriting did not converge within eight rounds")
     plan = map_allocation_to_sysv(allocation)
     registers = plan.physical_registers
 
