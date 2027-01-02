@@ -447,7 +447,7 @@ _start:
         self.assertIn("mov eax, 9", assembly)  # Linux mmap syscall
         self.assemble_link_and_run(
             assembly, "", expected=0,
-            expected_stdout="Hello, Y! Runtime\\nAB\\n"
+            expected_stdout="Hello, Y! Runtime\nAB\n"
         )
 
     def test_native_print_rejects_multiple_arguments(self):
