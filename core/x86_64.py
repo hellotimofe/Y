@@ -260,10 +260,12 @@ def emit_x86_64_nasm(function: MachineFunction) -> str:
 
 
 def emit_x86_64_nasm_allocated(function: MachineFunction) -> str:
-    """Emit allocated scalar code and register-indirect 64-bit memory operations.
+    """Emit allocated System V x86-64 code for scalar and descriptor strings.
 
-    Supports register and stack-passed System V arguments. The stack-home emitter
-    remains the broader correctness fallback for unsupported machine operations.
+    Supports integer/bool operations, length-prefixed string literals, string
+    concatenation and equality helpers, direct calls, register/stack arguments,
+    register-indirect memory operations, and materialized spills. The stack-home
+    emitter remains the broader fallback for unsupported machine operations.
     """
     from machine_regalloc import allocate_machine_registers, map_allocation_to_sysv
     from machine_spills import insert_machine_spills
