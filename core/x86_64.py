@@ -285,6 +285,10 @@ def emit_x86_64_nasm_allocated(function: MachineFunction) -> str:
         lines.append(f"    sub rsp, {stack_adjustment}")
 
     for index, param in enumerate(function.params):
+        # Unused parameters have no allocated virtual register and need no
+        # incoming-value move; their ABI positions are still counted by index.
+        if param not in registers:
+            continue
         if index < len(ARG_REGISTERS):
             source = ARG_REGISTERS[index]
             if param.type_name == "int":
