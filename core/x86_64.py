@@ -24,7 +24,8 @@ def emit_x86_64_nasm(function: MachineFunction) -> str:
     Supported: integer/bool constants, copies, arithmetic, comparisons, unary
     negation/not, frame-relative or register-indirect 64-bit loads/stores,
     direct calls with register and stack-passed integer arguments, branches and returns.
-    Strings and indirect calls are rejected.
+    The stack-home emitter uses length-prefixed string descriptors; indirect
+    calls and string support in the allocated-register emitter remain unsupported.
     """
     verify_machine_function(function)
     if function.return_type not in {"int", "bool", "string", "void"}:
