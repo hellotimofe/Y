@@ -408,12 +408,13 @@ _start:
             print(0);
             print(42);
             print(-9);
+            print(-9223372036854775808);
             return 0;
         }
         """
         assembly = compile_executable_to_nasm(source)
         self.assemble_link_and_run(
-            assembly, "", expected=0, expected_stdout="0\\n42\\n-9\\n"
+            assembly, "", expected=0, expected_stdout="0\\n42\\n-9\\n-9223372036854775808\\n"
         )
 
     def test_native_print_rejects_multiple_arguments(self):
