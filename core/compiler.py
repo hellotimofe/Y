@@ -103,6 +103,19 @@ def compile_program_to_nasm(source: str, *, allocated: bool = False) -> str:
         ssa_function = convert_to_ssa(cfg_function)
         optimized_ssa = optimize_pipeline(ssa_function, cfg_function)
         machine_function = lower_ssa_to_machine(cfg_function, optimized_ssa)
+        for block in machine_function.blocks:
+            for instruction in block.instructions:
+                if instruction.opcode == "call" and instruction.operands[0] == "print":
+                    arguments = instruction.operands[2:]
+                    if len(arguments) != 1:
+                        raise YNativeCompileError(
+                            "native print currently accepts exactly one integer argument"
+                        )
+                    argument = arguments[0]
+                    if not hasattr(argument, "type_name") or argument.type_name != "int":
+                        raise YNativeCompileError(
+                            "native print currently accepts one integer argument"
+                        )
         resolved_machine = resolve_machine_phis(machine_function)
         assembly.append(emitter(resolved_machine))
     return "\n".join(assembly)
