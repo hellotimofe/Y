@@ -27,11 +27,11 @@ def emit_x86_64_nasm(function: MachineFunction) -> str:
     Strings and indirect calls are rejected.
     """
     verify_machine_function(function)
-    if function.return_type not in {"int", "bool", "void"}:
-        raise X64EmitError("x86-64 prototype supports int, bool, and void returns")
+    if function.return_type not in {"int", "bool", "string", "void"}:
+        raise X64EmitError("x86-64 prototype supports int, bool, string, and void returns")
     for reg in function.params:
-        if reg.type_name not in {"int", "bool"}:
-            raise X64EmitError("x86-64 prototype supports only integer/bool parameters")
+        if reg.type_name not in {"int", "bool", "string"}:
+            raise X64EmitError("x86-64 prototype supports only integer, boolean, and string parameters")
 
     count = function.virtual_register_count
 
@@ -65,9 +65,12 @@ def emit_x86_64_nasm(function: MachineFunction) -> str:
             # Upper argument-register bits are not a reliable sign extension.
             lines.append(f"    movsxd rax, {ARG_REGISTERS[index].replace('r', 'e') if ARG_REGISTERS[index] not in {'r8', 'r9'} else ('r8d' if ARG_REGISTERS[index] == 'r8' else 'r9d')}")
             lines.append(f"    mov {slot(param)}, rax")
-        else:
+        elif param.type_name == "bool":
             source = {"rdi":"dil", "rsi":"sil", "rdx":"dl", "rcx":"cl", "r8":"r8b", "r9":"r9b"}[ARG_REGISTERS[index]]
             lines.append(f"    movzx eax, {source}")
+            lines.append(f"    mov {slot(param)}, rax")
+        else:
+            lines.append(f"    mov rax, {ARG_REGISTERS[index]}")
             lines.append(f"    mov {slot(param)}, rax")
 
     def load(reg, target="rax"):
