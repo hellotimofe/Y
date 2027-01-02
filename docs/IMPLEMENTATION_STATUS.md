@@ -365,3 +365,11 @@ This is a deliberately compatible stepping stone toward length-carrying strings,
 
 
 Hosted verification: GitHub Actions run 53277510929 passed at commit `53b13abcaf0ddd88967063075572a46e2dc476e2`. The run completed the configured Python regression suite, NASM assemble/link/execute tests, and Hello Y example successfully.
+
+## Length-prefixed native string milestone
+
+The Linux x86-64 stack-home backend now emits native string literals as an 8-byte UTF-8 byte-length header followed by the exact payload bytes and a trailing zero sentinel. The freestanding runtime reads the stored length for `len`, compares strings by length and payload bytes, prints the exact payload length (including embedded NUL bytes), and concatenates using explicit lengths. Concatenation returns a descriptor allocated with Linux `mmap`.
+
+Regression coverage has been added for embedded-NUL strings in the native executable path (length, concatenation, equality, and output) and the reference interpreter's byte-length behavior. These changes have been committed, but hosted CI for this descriptor migration has not yet been observed; do not treat the new tests as passing until a run succeeds.
+
+Current limitations: this representation is implemented only in the stack-home Linux x86-64 emitter. The allocated-register emitter does not yet support strings; Windows support, a stable cross-platform string ABI, and reclamation of concatenation allocations are still incomplete. Strings passed to or returned from user functions also require dedicated ABI integration tests before being advertised as generally supported.
