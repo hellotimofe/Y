@@ -521,5 +521,30 @@ _start:
 
 
 
+    def test_native_string_equality_and_inequality_execute(self):
+        source = """
+        fn main() -> i32 {
+            let first = "Y";
+            let same = "Y";
+            let different = "N";
+            if (first == same) {
+                if (first != different) {
+                    if (("Hello" + "Y") == "HelloY") {
+                        print("string comparisons passed");
+                        return 0;
+                    }
+                }
+            }
+            return 1;
+        }
+        """
+        assembly = compile_executable_to_nasm(source)
+        self.assertIn("global y_string_equal", assembly)
+        self.assemble_link_and_run(
+            assembly, "", expected=0,
+            expected_stdout="string comparisons passed\\n"
+        )
+
+
 if __name__ == "__main__":
     unittest.main()
