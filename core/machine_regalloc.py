@@ -126,7 +126,8 @@ def allocate_machine_registers(
     graph = {VirtualRegister(i, typ): set() for i in range(function.virtual_register_count)
              for typ in ("int", "bool", "ptr", "string")}
     # Only registers actually present in the function participate.
-    present = set(function.params)
+    # Dead incoming parameters need no machine register or stack home.
+    present = set(function.params) & set(live.live_in[function.entry])
     for block in function.blocks:
         for ins in block.instructions:
             defs, uses = _instruction_roles(ins)
