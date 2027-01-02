@@ -328,10 +328,10 @@ _start:
         fn neg_overflow(a: i32) -> i32 { return -a; }
         """
         cases = [
-            ("add_overflow", "    mov edi, 9223372036854775807\n    mov esi, 1\n"),
-            ("sub_overflow", "    mov edi, -9223372036854775808\n    mov esi, 1\n"),
-            ("mul_overflow", "    mov edi, 9223372036854775807\n    mov esi, 2\n"),
-            ("neg_overflow", "    mov edi, -9223372036854775808\n"),
+            ("add_overflow", "    mov rdi, 9223372036854775807\n    mov rsi, 1\n"),
+            ("sub_overflow", "    mov rdi, -9223372036854775808\n    mov rsi, 1\n"),
+            ("mul_overflow", "    mov rdi, 9223372036854775807\n    mov rsi, 2\n"),
+            ("neg_overflow", "    mov rdi, -9223372036854775808\n"),
         ]
         for compiler in (compile_function_to_nasm, compile_function_to_allocated_nasm):
             for name, arguments in cases:
