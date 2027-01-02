@@ -7,7 +7,7 @@ from machine_ir import (
     Immediate, MachineBlock, MachineFunction, MachineInstruction,
     MachineTerminator, MemoryOperand, VirtualRegister,
 )
-from machine_regalloc import (analyze_machine_liveness, allocate_machine_registers, map_allocation_to_sysv)
+from machine_regalloc import (analyze_machine_liveness, allocate_machine_registers, map_allocation_to_sysv, verify_machine_allocation)
 
 
 class MachineRegisterAllocationTests(unittest.TestCase):
@@ -88,6 +88,28 @@ class MachineRegisterAllocationTests(unittest.TestCase):
         allocation = MachineRegisterAllocation({}, frozenset(), {}, 6)
         with self.assertRaisesRegex(ValueError, "at most five"):
             map_allocation_to_sysv(allocation)
+
+
+    def test_allocation_verifier_accepts_valid_plan(self):
+        left, right, total = VirtualRegister(0), VirtualRegister(1), VirtualRegister(2)
+        fn = MachineFunction("verify", (), "int", 0, (
+            MachineBlock(0, (
+                MachineInstruction("const", (left, Immediate(4, "int"))),
+                MachineInstruction("const", (right, Immediate(5, "int"))),
+                MachineInstruction("add", (total, left, right)),
+            ), MachineTerminator("return", (total,))),
+        ), 3)
+        verify_machine_allocation(allocate_machine_registers(fn, 2))
+
+    def test_allocation_verifier_rejects_interference_conflict(self):
+        from machine_regalloc import MachineRegisterAllocation
+        left, right = VirtualRegister(0), VirtualRegister(1)
+        bad = MachineRegisterAllocation(
+            {left: 0, right: 0}, frozenset(),
+            {left: frozenset({right}), right: frozenset({left})}, 2,
+        )
+        with self.assertRaisesRegex(ValueError, "share colour"):
+            verify_machine_allocation(bad)
 
     def test_rejects_unresolved_phis(self):
         from machine_ir import MachinePhi
