@@ -51,9 +51,9 @@ def compile_function_to_nasm(source: str, function_name: str) -> str:
 def compile_function_to_allocated_nasm(source: str, function_name: str) -> str:
     """Compile one named Y function using physical-register allocation.
 
-    This optimized prototype accepts only the spill-free scalar subset handled
-    by the allocation-aware emitter. Use compile_function_to_nasm for the wider
-    stack-home backend fallback.
+    This experimental backend supports the tested scalar and length-prefixed
+    string subset, with bounded spill rewriting. Use compile_function_to_nasm
+    for the wider stack-home backend fallback when an operation is unsupported.
     """
     if not isinstance(source, str):
         raise TypeError("source must be a string")
