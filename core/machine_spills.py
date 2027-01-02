@@ -51,6 +51,7 @@ def insert_machine_spills(
     *,
     stack_alignment: int = 16,
     value_layouts: dict[VirtualRegister, tuple[int, int]] | None = None,
+    base_offset: int = 0,
 ) -> MachineSpillResult:
     """Replace spilled virtual-register references with frame-relative accesses.
 
@@ -73,7 +74,9 @@ def insert_machine_spills(
             raise ValueError("spilled register is outside the function register range")
 
     layouts = value_layouts or {}
-    cursor = 0
+    if (not isinstance(base_offset, int) or isinstance(base_offset, bool) or base_offset < 0):
+        raise ValueError("base_offset must be a non-negative integer")
+    cursor = base_offset
     slots = []
     slot_by_reg = {}
     for reg in sorted(spilled, key=lambda item: item.id):
