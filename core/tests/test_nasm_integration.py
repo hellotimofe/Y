@@ -558,7 +558,7 @@ _start:
         assembly = compile_executable_to_nasm(source)
         self.assertIn("global y_string_length", assembly)
         self.assemble_link_and_run(
-            assembly, "", expected=0, expected_stdout="1\\n2\\n3\\n0\\n"
+            assembly, "", expected=0, expected_stdout="1\n2\n3\n0\n"
         )
 
 
