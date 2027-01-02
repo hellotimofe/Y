@@ -340,3 +340,9 @@ Added native emission for string constants in the stack-home x86-64 backend. Eac
 An end-to-end NASM/link/execute regression test checks exact stdout for `print("Hello, Y!")`. GitHub Actions run 53275997372 passed at commit `2f26ffb103c604434ae0fa8770a869cb93ae367e`.
 
 This is deliberately limited to string literals and simple copies through the stack-home backend. General string concatenation, interpolation, mutable strings, string parameters/returns, allocation, embedded-NUL-safe length tracking, and Windows output are not implemented. The allocated-register backend does not yet support string values.
+
+### Freestanding native string concatenation prototype
+
+The stack-home x86-64 emitter now lowers the machine `concat` operation into a call to `y_string_concat`. The freestanding Linux helper measures both NUL-terminated operands, requests page-rounded writable storage with the Linux `mmap` syscall, copies both byte sequences, and appends a NUL terminator. The resulting pointer can be stored in a Y string variable, concatenated again, and passed to native `print`.
+
+An end-to-end regression test covers chained concatenation, an empty operand, and exact printed output. This is an initial process-lifetime allocation model: each concatenation maps a new page and there is no garbage collector or deallocator yet. Strings are still NUL-terminated rather than length-carrying, so embedded NUL bytes are not safely represented. Allocation failure currently returns a null pointer; structured runtime error handling is still needed. The allocated-register backend does not yet support string concatenation. Hosted verification for the newline-corrected test commit is pending.
