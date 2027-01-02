@@ -116,7 +116,7 @@ Functions have typed parameters and a declared or inferred return type. A functi
 
 ## 8. Strings and arrays
 
-Strings are immutable UTF-8 values. Indexing returns a byte only if explicitly specified by a future API; the core string API should expose Unicode scalar iteration and byte length separately. Concatenation creates a new string. Interpolation converts only values with a defined display representation.
+Strings are immutable UTF-8 values. `len(value)` returns the UTF-8 byte length, not the Unicode scalar count; Unicode scalar iteration is a separate API and is not implemented in the current core. Indexing returns a byte only if explicitly specified by a future API. Concatenation creates a new string. Interpolation converts only values with a defined display representation. The current Linux native prototype still uses NUL-terminated storage, so embedded NUL bytes are not yet supported even though the language-level string model is length-aware.
 
 Arrays are homogeneous, mutable containers in the initial runtime design. Indexes are integer values; bounds checks are mandatory in the safe profile. Array allocation and mutation must be explicit in the runtime/IR contract.
 
