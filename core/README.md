@@ -206,3 +206,8 @@ The Linux NASM integration suite now executes three end-to-end cases: the origin
 ### Native signed division semantics
 
 The x86-64 emitter now corrects the hardware `idiv` truncation result to match Y's reference semantics: integer division rounds down (floor division), and remainder follows the corresponding modulo result. When dividend and divisor signs differ and the hardware remainder is non-zero, generated code adjusts the quotient down by one and adds the divisor to the remainder. The native integration test covers `-29 / 5 == -6` and `-29 % 5 == 1`. CI verification is pending.
+
+
+### Machine-level register allocation planning
+
+Added `machine_regalloc.py` with machine-IR block liveness and deterministic interference-graph colouring. Address base/index registers count as uses, and unresolved machine phis are rejected. The allocator returns abstract colour indices and an explicit spill set; it is **not yet connected to x86-64 emission**. Call-clobber constraints, physical register names, callee-save preservation, and spill integration remain future work.
