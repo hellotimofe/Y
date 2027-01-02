@@ -433,24 +433,16 @@ _start:
         )
 
     def test_native_string_print_handles_large_payload_and_write_retries(self):
-        source = """
-        fn main() -> i32 {
-            var value = "";
-            var i = 0;
-            while (i < 70000) {
-                value = value + "x";
-                i = i + 1;
-            }
-            print(value);
-            return 0;
-        }
-        """
+        payload = "x" * 70000
+        source = (
+            'fn main() -> i32 { print("' + payload + '"); return 0; }'
+        )
         assembly = compile_executable_to_nasm(source)
         self.assertIn("cmp rax, -4", assembly)  # retry EINTR
         self.assertIn("jle .write_failed", assembly)  # reject zero/error writes
         self.assertIn("sub r9, rax", assembly)  # continue after partial writes
         self.assemble_link_and_run(
-            assembly, "", expected=0, expected_stdout=("x" * 70000) + "\n"
+            assembly, "", expected=0, expected_stdout=payload + "\n"
         )
 
     def test_native_string_concatenation_reuses_and_grows_arenas(self):
