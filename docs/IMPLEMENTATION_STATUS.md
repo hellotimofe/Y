@@ -324,4 +324,11 @@ This confirms the tested Linux integer-returning executable path and the current
 
 ### Void-return semantic correction
 
-Corrected the reference type checker so a bare `return;` has type `void`, rather than the internal `null` literal category. This aligns explicit bare returns with the language's existing implicit-void-return convention and allows explicitly void functions to use early returns. Added regression tests for both explicitly declared and inferred void functions. Hosted verification for this correction is pending.
+Corrected the reference type checker so a bare `return;` has type `void`, rather than the internal `null` literal category. This aligns explicit bare returns with the language's existing implicit-void-return convention and allows explicitly void functions to use early returns. Added regression tests for both explicitly declared and inferred void functions. Hosted verification for this correction passed in GitHub Actions run 53274477194 (commit `770d394dd937a3fc7ce158a2169efc3f99b1111a`).
+
+
+### Freestanding Linux integer-output runtime
+
+Added a native `print` runtime helper for Linux x86-64 executables. It formats one signed integer into decimal text and writes it, followed by a newline, using the Linux `write` syscall. It does not invoke GCC, libc, or `printf`. The first end-to-end integration test compiles and executes `print(-2048)` and checks stdout exactly. The native compiler explicitly rejects unsupported argument counts and non-integer arguments rather than silently ignoring them. This is intentionally narrow: strings, booleans, multiple values, formatting, buffered I/O, and Windows output are not implemented.
+
+GitHub Actions run 53275300090 passed at commit `0bdf23ba79594bc6cb6b1678991e3d0b1212db92`, including the full regression suite and the real NASM assemble/link/execute test. The follow-up validation that rejects multi-argument native print calls is committed separately and awaits its own hosted CI result.
