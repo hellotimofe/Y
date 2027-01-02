@@ -290,3 +290,10 @@ Earlier runs in the same rapid commit sequence failed before these successful co
 Added `compile_program_to_nasm(source, allocated=False)` to compile every function in one Y source unit through the existing frontend, CFG, SSA, optimizer, machine lowering, phi resolution, and NASM emission stages. This lets functions in the same source unit call one another without separately compiling and concatenating each function. The optional allocated path selects the allocation-aware emitter.
 
 The integration suite now includes a native executable test where one compiled Y function calls another and the linked program returns the expected result. This is still a function-only translation unit: it does not yet provide a complete executable entry point, module/import system, runtime/standard library, or full-language coverage. CI must pass before this milestone is considered verified.
+
+
+## Linux executable entry-point milestone
+
+Added `compile_executable_to_nasm(source, entry_point="main", allocated=False)`. It compiles the complete function translation unit and appends a freestanding Linux x86-64 `_start` stub. The entry function must take no parameters and return either an integer (`i32`/`i64`, used as the process exit status) or `void` (exit status zero). Invalid or missing entry functions are rejected explicitly. This creates a directly linkable executable entry point without a C runtime; it is Linux-specific and does not add command-line arguments, standard I/O, startup initialization, or a Windows PE entry point.
+
+Added native integration tests for integer-returning and void entry functions, plus a negative test for parameterized entry functions. The implementation and tests are committed; hosted CI verification is pending.
