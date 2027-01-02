@@ -387,3 +387,11 @@ The experimental System V AMD64 allocated-register emitter now handles the same 
 An end-to-end Linux executable regression test covers an embedded-NUL string passed into and returned from a function, concatenation with a multibyte UTF-8 character, byte-length reporting, exact output, and string equality. GitHub Actions run 53295788307 passed at commit `a264c3eb5f0cc1889ce88adbaecb19eb0c097a2a`, including the configured regression suite and native NASM assemble/link/execute tests.
 
 Limitations remain: this is an experimental Linux x86-64 backend, not a stable cross-platform ABI. The string representation is a pointer to an 8-byte byte-length header followed by payload bytes. Concatenation uses process-lifetime `mmap` allocations with no reclamation. Windows native code generation, full string support across all Y features, and self-hosting are not established by this milestone.
+
+### Native string arena allocation
+
+Replaced the one-mapping-per-concatenation implementation with a process-lifetime arena allocator in the Linux x86-64 runtime. The runtime maintains a current arena cursor and remaining capacity in zero-initialized `.bss` state. It reuses free space for subsequent concatenations and maps a new arena only when the current one cannot fit the next descriptor. New arenas are at least 64 KiB and are rounded up to page boundaries; larger individual strings receive a correspondingly larger mapping. Existing arenas are deliberately kept mapped so every previously returned string descriptor remains valid.
+
+The allocator checks payload-length addition, descriptor-size addition, and page-rounding overflow, and exits with status 70 if mapping fails. A native integration test repeatedly concatenates 12,000 bytes through a function call, forcing multiple arena allocations, then checks the final byte length. The configured GitHub Actions run 53296571284 passed at commit `bd7a1aa1ee21944e64f0863ebc882c84550db01f`, including the complete regression suite, NASM assembly/link/execute tests, and Hello Y check.
+
+This reduces mapping frequency but does not reclaim memory: all arena mappings remain live until process exit. There is no garbage collector, reference counting, explicit free, or thread-safe allocator state. This is a single-threaded process-lifetime arena strategy, not a general-purpose memory manager.
