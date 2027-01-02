@@ -119,18 +119,26 @@ _start:
     mov esi, 5
     call quotient
     cmp eax, -6
-    jne .failure
+    jne .quotient_failure
     mov edi, -29
     mov esi, 5
     call remainder
     cmp eax, 1
-    jne .failure
+    jne .remainder_failure
     mov eax, 60
     xor edi, edi
     syscall
 .failure:
     mov eax, 60
     mov edi, 3
+    syscall
+.quotient_failure:
+    mov eax, 60
+    mov edi, 31
+    syscall
+.remainder_failure:
+    mov eax, 60
+    mov edi, 32
     syscall
 """
         self.assemble_link_and_run(quotient + remainder, wrapper)
