@@ -369,19 +369,39 @@ print:
     test rax, rax
     jne .convert
     test r8b, r8b
-    jz .write
+    jz .write_start
     dec rsi
     mov byte [rsi], '-'
-.write:
+.write_start:
     lea rdx, [rbp - 1]
     sub rdx, rsi
     inc rdx
+    mov r8, rsi
+    mov r9, rdx
+.write:
+    test r9, r9
+    jz .done
     mov eax, 1
     mov edi, 1
+    mov rsi, r8
+    mov rdx, r9
     syscall
+    cmp rax, -4
+    je .write
+    test rax, rax
+    jle .write_failed
+    add r8, rax
+    sub r9, rax
+    jmp .write
+.done:
     mov rsp, rbp
     pop rbp
     ret
+.write_failed:
+    mov eax, 60
+    mov edi, 74
+    syscall
+    ud2
 """
 
 def compile_executable_to_nasm(
