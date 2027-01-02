@@ -320,6 +320,32 @@ _start:
             allocated_assembly, allocated_wrapper, expected=73
         )
 
+    def test_native_signed_arithmetic_overflow_exits_with_status_72(self):
+        source = """
+        fn add_overflow(a: i32, b: i32) -> i32 { return a + b; }
+        fn sub_overflow(a: i32, b: i32) -> i32 { return a - b; }
+        fn mul_overflow(a: i32, b: i32) -> i32 { return a * b; }
+        fn neg_overflow(a: i32) -> i32 { return -a; }
+        """
+        cases = [
+            ("add_overflow", "    mov edi, 9223372036854775807\n    mov esi, 1\n"),
+            ("sub_overflow", "    mov edi, -9223372036854775808\n    mov esi, 1\n"),
+            ("mul_overflow", "    mov edi, 9223372036854775807\n    mov esi, 2\n"),
+            ("neg_overflow", "    mov edi, -9223372036854775808\n"),
+        ]
+        for compiler in (compile_function_to_nasm, compile_function_to_allocated_nasm):
+            for name, arguments in cases:
+                assembly = compiler(source, name)
+                self.assertIn("jo .L", assembly)
+                wrapper = (
+                    "global _start\n_start:\n"
+                    + arguments
+                    + f"    call {name}\n"
+                    + "    mov eax, 60\n    xor edi, edi\n    syscall\n"
+                )
+                with self.subTest(backend=compiler.__name__, function=name):
+                    self.assemble_link_and_run(assembly, wrapper, expected=72)
+
     def test_signed_division_and_remainder_execute(self):
         source = """
         fn quotient(a: i32, b: i32) -> i32 { return a / b; }
