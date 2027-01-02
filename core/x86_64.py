@@ -128,6 +128,14 @@ def emit_x86_64_nasm(function: MachineFunction) -> str:
                     raise X64EmitError("copy source must be a virtual register")
                 load(src)
                 store(dst)
+            elif op == "concat":
+                dst, left, right = args
+                if not isinstance(left, VirtualRegister) or not isinstance(right, VirtualRegister):
+                    raise X64EmitError("string concatenation operands must be virtual registers")
+                load(left, "rdi")
+                load(right, "rsi")
+                lines.append("    call y_string_concat")
+                store(dst)
             elif op in {"add", "sub", "mul", "div", "mod",
                         "eq", "ne", "lt", "le", "gt", "ge"}:
                 dst, left, right = args
