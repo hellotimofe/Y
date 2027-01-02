@@ -545,6 +545,29 @@ _start:
             expected_stdout="string comparisons passed\n"
         )
 
+    def test_native_string_function_arguments_and_returns(self):
+        source = """
+        fn identity(value: str) -> str {
+            return value;
+        }
+        fn decorate(value: str) -> str {
+            return "prefix:" + identity(value);
+        }
+        fn main() -> i32 {
+            let result = decorate("A\\0B");
+            print(len(result));
+            print(result);
+            if (result == "prefix:A\\0B") {
+                return 0;
+            }
+            return 1;
+        }
+        """
+        assembly = compile_executable_to_nasm(source)
+        self.assemble_link_and_run(
+            assembly, "", expected=0, expected_stdout="10\\nprefix:A\\0B\\n"
+        )
+
     def test_native_strings_preserve_embedded_nul_bytes(self):
         source = """
         fn main() -> i32 {
