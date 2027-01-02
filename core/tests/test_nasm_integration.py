@@ -322,10 +322,10 @@ _start:
 
     def test_native_signed_arithmetic_overflow_exits_with_status_72(self):
         source = """
-        fn add_overflow(a: i32, b: i32) -> i32 { return a + b; }
-        fn sub_overflow(a: i32, b: i32) -> i32 { return a - b; }
-        fn mul_overflow(a: i32, b: i32) -> i32 { return a * b; }
-        fn neg_overflow(a: i32) -> i32 { return -a; }
+        fn add_overflow(a: i64, b: i64) -> i32 { return a + b; }
+        fn sub_overflow(a: i64, b: i64) -> i32 { return a - b; }
+        fn mul_overflow(a: i64, b: i64) -> i32 { return a * b; }
+        fn neg_overflow(a: i64) -> i32 { return -a; }
         """
         cases = [
             ("add_overflow", "    mov rdi, 9223372036854775807\n    mov rsi, 1\n"),
