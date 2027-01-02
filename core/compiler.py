@@ -106,3 +106,53 @@ def compile_program_to_nasm(source: str, *, allocated: bool = False) -> str:
         resolved_machine = resolve_machine_phis(machine_function)
         assembly.append(emitter(resolved_machine))
     return "\n".join(assembly)
+
+
+def compile_executable_to_nasm(
+    source: str, *, entry_point: str = "main", allocated: bool = False
+) -> str:
+    """Compile a zero-argument Y entry function into a Linux x86-64 executable.
+
+    The generated ELF entry stub calls the selected Y function and exits via
+    the Linux x86-64 syscall ABI. An integer result becomes the process exit
+    status; a void result exits successfully. This is deliberately Linux-only.
+    """
+    if not isinstance(entry_point, str) or not entry_point:
+        raise ValueError("entry_point must be a non-empty string")
+
+    tree = Parser(lex(source)).parse()
+    typed_program = lower_to_ir(tree)
+    cfg_program = lower_to_cfg(typed_program)
+    matches = [fn for fn in cfg_program.functions if fn.name == entry_point]
+    if not matches:
+        raise YNativeCompileError(
+            f"entry function '{entry_point}' was not found"
+        )
+    if len(matches) != 1:
+        raise YNativeCompileError(
+            f"entry function '{entry_point}' is ambiguous"
+        )
+    entry = matches[0]
+    if entry.params:
+        raise YNativeCompileError(
+            f"entry function '{entry_point}' must not take parameters"
+        )
+    if entry.return_type not in {"int", "void"}:
+        raise YNativeCompileError(
+            f"entry function '{entry_point}' must return i32/i64 or void"
+        )
+
+    assembly = compile_program_to_nasm(source, allocated=allocated)
+    if entry.return_type == "int":
+        exit_code = "    mov edi, eax"
+    else:
+        exit_code = "    xor edi, edi"
+    startup = (
+        "\\nbits 64\\ndefault rel\\nglobal _start\\n"
+        "_start:\\n"
+        f"    call {entry_point}\\n"
+        f"{exit_code}\\n"
+        "    mov eax, 60\\n"
+        "    syscall\\n"
+    )
+    return assembly + startup
