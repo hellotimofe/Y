@@ -417,6 +417,21 @@ _start:
             assembly, "", expected=0, expected_stdout="0\n42\n-9\n-9223372036854775808\n"
         )
 
+    def test_native_print_writes_string_literal_without_libc(self):
+        source = """
+        fn main() -> i32 {
+            print("Hello, Y!");
+            return 0;
+        }
+        """
+        assembly = compile_executable_to_nasm(source)
+        self.assertIn("global print_string", assembly)
+        self.assertIn("section .rodata", assembly)
+        self.assertNotIn("extern printf", assembly)
+        self.assemble_link_and_run(
+            assembly, "", expected=0, expected_stdout="Hello, Y!\\n"
+        )
+
     def test_native_print_rejects_multiple_arguments(self):
         source = """
         fn main() -> i32 {
