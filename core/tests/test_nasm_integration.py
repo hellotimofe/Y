@@ -560,7 +560,7 @@ _start:
         """
         assembly = compile_executable_to_nasm(source)
         self.assemble_link_and_run(
-            assembly, "", expected=0, expected_stdout="3\\n5\\nA\\0B\\n"
+            assembly, "", expected=0, expected_stdout="3\n5\nA\0B\n"
         )
 
     def test_native_string_length_returns_utf8_byte_count(self):
