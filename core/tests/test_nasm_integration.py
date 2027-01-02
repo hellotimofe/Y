@@ -545,6 +545,27 @@ _start:
             expected_stdout="string comparisons passed\n"
         )
 
+    def test_allocated_native_strings_support_descriptors_and_function_abi(self):
+        source = """
+        fn identity(value: str) -> str {
+            return value;
+        }
+        fn main() -> i32 {
+            let value = identity("A\\0B");
+            let combined = value + "é";
+            print(len(combined));
+            print(combined);
+            if (value == "A\\0B") {
+                return 0;
+            }
+            return 1;
+        }
+        """
+        assembly = compile_executable_to_nasm(source, allocated=True)
+        self.assemble_link_and_run(
+            assembly, "", expected=0, expected_stdout="5\\nA\\0Bé\\n"
+        )
+
     def test_native_string_function_arguments_and_returns(self):
         source = """
         fn identity(value: str) -> str {
