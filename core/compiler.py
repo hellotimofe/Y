@@ -206,6 +206,26 @@ y_string_concat:
     ud2
 """
 
+ 
+_STRING_EQUAL_RUNTIME = r"""
+global y_string_equal
+y_string_equal:
+    xor eax, eax
+.compare:
+    mov dl, [rdi]
+    cmp dl, [rsi]
+    jne .different
+    test dl, dl
+    je .equal
+    inc rdi
+    inc rsi
+    jmp .compare
+.equal:
+    mov eax, 1
+.different:
+    ret
+"""
+
 _STRING_PRINT_RUNTIME = r"""
 global print_string
 print_string:
@@ -311,7 +331,7 @@ def compile_executable_to_nasm(
     assembly = compile_program_to_nasm(source, allocated=allocated)
     # print is a built-in in the frontend. Supply its initial native implementation
     # as a freestanding Linux syscall helper, without linking a C runtime.
-    assembly += "\n" + _INTEGER_PRINT_RUNTIME + "\n" + _STRING_PRINT_RUNTIME + "\n" + _STRING_CONCAT_RUNTIME
+    assembly += "\n" + _INTEGER_PRINT_RUNTIME + "\n" + _STRING_PRINT_RUNTIME + "\n" + _STRING_CONCAT_RUNTIME + "\n" + _STRING_EQUAL_RUNTIME
     if entry.return_type == "int":
         exit_code = "    mov edi, eax"
     else:
