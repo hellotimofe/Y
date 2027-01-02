@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
-from compiler import compile_function_to_nasm, compile_function_to_allocated_nasm, compile_program_to_nasm
+from compiler import (compile_function_to_nasm, compile_function_to_allocated_nasm,\n                      compile_program_to_nasm, compile_executable_to_nasm, YNativeCompileError)
 from machine_ir import (
     Immediate, MachineBlock, MachineFunction, MachineInstruction,
     MachineTerminator, MemoryOperand, VirtualRegister,
@@ -385,6 +385,31 @@ _start:
     syscall
 """
         self.assemble_link_and_run(assembly, wrapper)
+
+
+    def test_linux_executable_entry_point_returns_y_main_status(self):
+        source = """
+        fn twice(value: i32) -> i32 { return value * 2; }
+        fn main() -> i32 { return twice(21); }
+        """
+        assembly = compile_executable_to_nasm(source)
+        self.assertIn("global _start", assembly)
+        self.assertIn("call main", assembly)
+        self.assemble_link_and_run(assembly, "", expected=42)
+
+    def test_linux_executable_void_entry_point_exits_successfully(self):
+        source = """
+        fn main() -> void { return; }
+        """
+        assembly = compile_executable_to_nasm(source)
+        self.assemble_link_and_run(assembly, "", expected=0)
+
+    def test_linux_executable_rejects_parameterized_entry_point(self):
+        source = """
+        fn main(value: i32) -> i32 { return value; }
+        """
+        with self.assertRaisesRegex(YNativeCompileError, "must not take parameters"):
+            compile_executable_to_nasm(source)
 
     def test_allocated_stack_passed_function_parameter_executes(self):
         source = """
