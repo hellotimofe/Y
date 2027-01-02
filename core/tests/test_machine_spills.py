@@ -73,6 +73,20 @@ class MachineSpillInsertionTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "resolve machine phis"):
             insert_machine_spills(fn, {a})
 
+    def test_cumulative_spill_slots_do_not_overlap(self):
+        first, second = VirtualRegister(0), VirtualRegister(1)
+        fn = MachineFunction("cumulative", (), "void", 0, (
+            MachineBlock(0, (), MachineTerminator("return")),
+        ), 2)
+        first_result = insert_machine_spills(fn, {first})
+        second_result = insert_machine_spills(
+            fn, {second}, base_offset=first_result.frame_size
+        )
+        self.assertEqual(first_result.slots[0].offset, 8)
+        self.assertEqual(second_result.slots[0].offset, 24)
+        self.assertGreater(second_result.slots[0].offset, first_result.slots[0].offset)
+        self.assertEqual(second_result.frame_size, 32)
+
     def test_custom_slot_layout_and_validation(self):
         value = VirtualRegister(0)
         fn = MachineFunction("layout", (), "void", 0, (
