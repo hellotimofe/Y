@@ -542,7 +542,7 @@ _start:
         self.assertIn("global y_string_equal", assembly)
         self.assemble_link_and_run(
             assembly, "", expected=0,
-            expected_stdout="string comparisons passed\\n"
+            expected_stdout="string comparisons passed\n"
         )
 
 
