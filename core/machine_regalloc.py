@@ -1,0 +1,173 @@
+"""Machine-IR liveness and deterministic virtual-register colouring.
+
+This pass produces an allocation plan only. It does not rewrite machine
+instructions or claim that physical-register assignments are ABI-safe.
+Machine phis must be resolved before analysis.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+
+from machine_ir import (
+    MachineFunction, MemoryOperand, VirtualRegister, verify_machine_function,
+)
+
+
+@dataclass(frozen=True)
+class MachineLiveness:
+    live_in: dict[int, frozenset[VirtualRegister]]
+    live_out: dict[int, frozenset[VirtualRegister]]
+    uses: dict[int, frozenset[VirtualRegister]]
+    definitions: dict[int, frozenset[VirtualRegister]]
+
+
+@dataclass(frozen=True)
+class MachineRegisterAllocation:
+    registers: dict[VirtualRegister, int]
+    spills: frozenset[VirtualRegister]
+    interference: dict[VirtualRegister, frozenset[VirtualRegister]]
+    register_count: int
+
+
+def _memory_uses(value):
+    if isinstance(value, MemoryOperand):
+        result = set()
+        if value.base is not None:
+            result.add(value.base)
+        if value.index is not None:
+            result.add(value.index)
+        return result
+    return set()
+
+
+def _instruction_roles(instruction):
+    op, args = instruction.opcode, instruction.operands
+    defs, uses = set(), set()
+    if op == "const":
+        defs.add(args[0])
+    elif op in {"move", "copy", "neg", "not"}:
+        defs.add(args[0])
+        if isinstance(args[1], VirtualRegister):
+            uses.add(args[1])
+    elif op == "load":
+        defs.add(args[0])
+        uses |= _memory_uses(args[1])
+    elif op == "store":
+        uses |= _memory_uses(args[0])
+        if isinstance(args[1], VirtualRegister):
+            uses.add(args[1])
+    elif op == "call":
+        callee, destination, *arguments = args
+        if isinstance(callee, VirtualRegister):
+            uses.add(callee)
+        uses.update(x for x in arguments if isinstance(x, VirtualRegister))
+        if destination is not None:
+            defs.add(destination)
+    else:
+        defs.add(args[0])
+        uses.update(x for x in args[1:] if isinstance(x, VirtualRegister))
+    return defs, uses
+
+
+def analyze_machine_liveness(function: MachineFunction) -> MachineLiveness:
+    """Compute block live-in/live-out sets, including address-register uses."""
+    verify_machine_function(function)
+    if any(block.phis for block in function.blocks):
+        raise ValueError("resolve machine phis before machine liveness analysis")
+    by_id = {block.id: block for block in function.blocks}
+    uses, definitions = {}, {}
+    successors = {}
+    for block in function.blocks:
+        block_use, block_def = set(), set()
+        for ins in block.instructions:
+            defs, ins_uses = _instruction_roles(ins)
+            block_use |= ins_uses - block_def
+            block_def |= defs
+        term = block.terminator
+        block_use |= {x for x in term.operands if isinstance(x, VirtualRegister)} - block_def
+        for operand in term.operands:
+            block_use |= _memory_uses(operand) - block_def
+        uses[block.id] = frozenset(block_use)
+        definitions[block.id] = frozenset(block_def)
+        successors[block.id] = term.targets
+
+    live_in = {block.id: set() for block in function.blocks}
+    live_out = {block.id: set() for block in function.blocks}
+    changed = True
+    while changed:
+        changed = False
+        for block in reversed(function.blocks):
+            out = set().union(*(live_in[target] for target in successors[block.id])) if successors[block.id] else set()
+            incoming = set(uses[block.id]) | (out - set(definitions[block.id]))
+            if out != live_out[block.id] or incoming != live_in[block.id]:
+                live_out[block.id] = out
+                live_in[block.id] = incoming
+                changed = True
+
+    return MachineLiveness(
+        {k: frozenset(v) for k, v in live_in.items()},
+        {k: frozenset(v) for k, v in live_out.items()},
+        uses, definitions,
+    )
+
+
+def allocate_machine_registers(
+    function: MachineFunction, register_count: int = 6
+) -> MachineRegisterAllocation:
+    """Build an interference graph and greedily colour virtual registers.
+
+    Colours are abstract indices, not physical x86 register names. Calls are
+    conservatively treated as ordinary instructions here; call-clobber and
+    callee-save constraints are intentionally left to a later ABI-aware pass.
+    """
+    if not isinstance(register_count, int) or isinstance(register_count, bool) or register_count < 1:
+        raise ValueError("register_count must be a positive integer")
+    live = analyze_machine_liveness(function)
+    graph = {VirtualRegister(i, typ): set() for i in range(function.virtual_register_count)
+             for typ in ("int", "bool", "ptr", "string")}
+    # Only registers actually present in the function participate.
+    present = set(function.params)
+    for block in function.blocks:
+        for ins in block.instructions:
+            defs, uses = _instruction_roles(ins)
+            present |= defs | uses
+        present |= {x for x in block.terminator.operands if isinstance(x, VirtualRegister)}
+        for ins in block.instructions:
+            for operand in ins.operands:
+                present |= _memory_uses(operand)
+    graph = {reg: set() for reg in present}
+
+    for block in function.blocks:
+        current = set(live.live_out[block.id])
+        for reg in current:
+            graph.setdefault(reg, set())
+        for ins in reversed(block.instructions):
+            defs, uses = _instruction_roles(ins)
+            for defined in defs:
+                graph.setdefault(defined, set())
+                for other in current - {defined}:
+                    graph[defined].add(other)
+                    graph.setdefault(other, set()).add(defined)
+            current = (current - defs) | uses
+        for reg in current:
+            graph.setdefault(reg, set())
+    # Function parameters are simultaneously available at entry.
+    params = list(function.params)
+    for index, left in enumerate(params):
+        for right in params[index + 1:]:
+            graph.setdefault(left, set()).add(right)
+            graph.setdefault(right, set()).add(left)
+
+    assigned, spilled = {}, set()
+    for reg in sorted(graph, key=lambda item: (-len(graph[item]), item.id, item.type_name)):
+        unavailable = {assigned[n] for n in graph[reg] if n in assigned}
+        colour = next((c for c in range(register_count) if c not in unavailable), None)
+        if colour is None:
+            spilled.add(reg)
+        else:
+            assigned[reg] = colour
+    return MachineRegisterAllocation(
+        assigned, frozenset(spilled),
+        {reg: frozenset(neighbours) for reg, neighbours in graph.items()},
+        register_count,
+    )
