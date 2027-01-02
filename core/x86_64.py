@@ -225,3 +225,141 @@ def emit_x86_64_nasm(function: MachineFunction) -> str:
             raise X64EmitError(f"unsupported terminator '{term.opcode}'")
 
     return "\n".join(lines) + "\n"
+
+
+
+def emit_x86_64_nasm_allocated(function: MachineFunction) -> str:
+    """Emit the supported scalar subset using ABI-preserved physical registers.
+
+    This first allocation-aware emitter rejects spills and memory operations;
+    the original stack-home emitter remains the general correctness fallback.
+    """
+    from machine_regalloc import allocate_machine_registers, map_allocation_to_sysv
+
+    verify_machine_function(function)
+    allocation = allocate_machine_registers(function, register_count=5)
+    if allocation.spills:
+        raise X64EmitError("allocated emitter requires a spill-free function")
+    plan = map_allocation_to_sysv(allocation)
+    registers = plan.physical_registers
+
+    def phys(value):
+        try:
+            return registers[value]
+        except KeyError as exc:
+            raise X64EmitError(f"virtual register {value.id} has no physical allocation") from exc
+
+    lines = ["bits 64", "default rel", f"global {function.name}", f"{function.name}:"]
+    lines += ["    push rbp", "    mov rbp, rsp"]
+    for reg in plan.used_callee_saved:
+        lines.append(f"    push {reg}")
+    # SysV requires rsp to be 16-byte aligned immediately before CALL.
+    padding = 8 if len(plan.used_callee_saved) % 2 else 0
+    if padding:
+        lines.append("    sub rsp, 8")
+
+    for index, param in enumerate(function.params):
+        if index >= len(ARG_REGISTERS):
+            raise X64EmitError("more than six parameters are not supported yet")
+        if param.type_name == "int":
+            source = ARG_REGISTERS[index]
+            source32 = {"rdi":"edi", "rsi":"esi", "rdx":"edx",
+                        "rcx":"ecx", "r8":"r8d", "r9":"r9d"}[source]
+            lines.append(f"    movsxd rax, {source32}")
+        elif param.type_name == "bool":
+            source8 = {"rdi":"dil", "rsi":"sil", "rdx":"dl",
+                       "rcx":"cl", "r8":"r8b", "r9":"r9b"}[ARG_REGISTERS[index]]
+            lines.append(f"    movzx eax, {source8}")
+        else:
+            raise X64EmitError("allocated emitter supports only integer/bool parameters")
+        lines.append(f"    mov {phys(param)}, rax")
+
+    for block in function.blocks:
+        lines.append(f".L{function.name}_{block.id}:")
+        for ins in block.instructions:
+            op, args = ins.opcode, ins.operands
+            if op == "const":
+                dst, value = args
+                if not isinstance(value, Immediate) or value.type_name not in {"int", "bool"}:
+                    raise X64EmitError("allocated emitter supports integer/bool constants only")
+                lines.append(f"    mov {phys(dst)}, {int(value.value)}")
+            elif op in {"copy", "move"}:
+                dst, src = args
+                if not isinstance(src, VirtualRegister):
+                    raise X64EmitError("copy source must be a virtual register")
+                lines.append(f"    mov {phys(dst)}, {phys(src)}")
+            elif op in {"add", "sub", "mul", "div", "mod",
+                        "eq", "ne", "lt", "le", "gt", "ge"}:
+                dst, left, right = args
+                target = phys(dst)
+                if target != phys(left):
+                    lines.append(f"    mov {target}, {phys(left)}")
+                if isinstance(right, VirtualRegister):
+                    rhs = phys(right)
+                elif isinstance(right, Immediate) and right.type_name == "int":
+                    rhs = str(int(right.value))
+                else:
+                    raise X64EmitError(f"unsupported right operand for {op}")
+                if op == "add":
+                    lines.append(f"    add {target}, {rhs}")
+                elif op == "sub":
+                    lines.append(f"    sub {target}, {rhs}")
+                elif op == "mul":
+                    lines.append(f"    imul {target}, {rhs}")
+                elif op in {"div", "mod"}:
+                    # Division needs fixed rax/rdx and is not yet safe when
+                    # those registers contain unrelated allocated values.
+                    raise X64EmitError("allocated division requires fixed-register constraints")
+                else:
+                    condition = {"eq":"e", "ne":"ne", "lt":"l",
+                                 "le":"le", "gt":"g", "ge":"ge"}[op]
+                    lines += [f"    cmp {target}, {rhs}",
+                              f"    set{condition} al", "    movzx eax, al",
+                              f"    mov {target}, rax"]
+            elif op in {"neg", "not"}:
+                dst, src = args
+                target = phys(dst)
+                if target != phys(src):
+                    lines.append(f"    mov {target}, {phys(src)}")
+                if op == "neg":
+                    lines.append(f"    neg {target}")
+                else:
+                    lines += [f"    test {target}, {target}", "    sete al",
+                              "    movzx eax, al", f"    mov {target}, rax"]
+            elif op == "call":
+                callee, destination, *arguments = args
+                if not isinstance(callee, str):
+                    raise X64EmitError("indirect calls are not supported")
+                if len(arguments) > len(ARG_REGISTERS):
+                    raise X64EmitError("calls with more than six arguments are not supported")
+                for index, argument in enumerate(arguments):
+                    if not isinstance(argument, VirtualRegister):
+                        raise X64EmitError("call arguments must be virtual registers")
+                    lines.append(f"    mov {ARG_REGISTERS[index]}, {phys(argument)}")
+                lines.append(f"    call {callee}")
+                if destination is not None:
+                    lines.append(f"    mov {phys(destination)}, rax")
+            else:
+                raise X64EmitError(f"allocated emitter does not support '{op}'")
+
+        term = block.terminator
+        if term.opcode == "jump":
+            lines.append(f"    jmp .L{function.name}_{term.targets[0]}")
+        elif term.opcode == "branch":
+            condition = phys(term.operands[0])
+            lines += [f"    test {condition}, {condition}",
+                      f"    jnz .L{function.name}_{term.targets[0]}",
+                      f"    jmp .L{function.name}_{term.targets[1]}"]
+        elif term.opcode == "return":
+            if term.operands:
+                lines.append(f"    mov rax, {phys(term.operands[0])}")
+            if padding:
+                lines.append("    add rsp, 8")
+            for reg in reversed(plan.used_callee_saved):
+                lines.append(f"    pop {reg}")
+            lines += ["    mov rsp, rbp", "    pop rbp", "    ret"]
+        elif term.opcode == "unreachable":
+            lines.append("    ud2")
+        else:
+            raise X64EmitError(f"unsupported terminator '{term.opcode}'")
+    return "\n".join(lines) + "\n"
