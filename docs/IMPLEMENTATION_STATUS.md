@@ -245,3 +245,6 @@ Added `core/machine_regalloc.py` with machine-IR live-in/live-out analysis, inte
 ### System V register mapping plan
 
 The machine allocator now has an explicit mapping from abstract colours to the five System V AMD64 callee-saved general-purpose registers (`rbx`, `r12`–`r15`). This avoids assigning live-across-call values to caller-clobbered registers in the proposed mapping. The plan reports which callee-saved registers would need preservation. No physical-register code emission or save/restore sequence is integrated yet; the existing emitter remains stack-home based.
+
+
+The machine allocation planner also now verifies that every graph value is either assigned a valid colour or explicitly spilled, and that no interfering pair shares a colour. Interference construction was strengthened to connect simultaneously live values at instruction boundaries, including multiple operands.
