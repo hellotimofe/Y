@@ -313,3 +313,10 @@ python core/ycc.py core/examples/program.y -o build/program
 ```
 
 The command-line driver is Linux x86-64 only. It does not yet provide standard I/O, command-line arguments to Y `main`, module linking, debug information, Windows PE output, or a complete runtime. The allocated backend remains experimental.
+
+
+### Hosted verification — Linux executable and CLI milestone
+
+GitHub Actions run 53274399243 completed successfully at commit `33e2feecaab02b552ec81016d6b79f101ea9adc2`. The complete configured Python regression suite passed, including NASM assemble/link/execute integration and the new `ycc.py` command-line tests. The CLI test builds a Y source file into a native Linux executable and verifies that running it returns the expected process status (42); it also checks assembly-only output and missing-file diagnostics.
+
+This confirms the tested Linux integer-returning executable path and the current CLI regression cases. It does not expand the supported Y language subset or establish Windows support, general-purpose I/O, or self-hosting.
