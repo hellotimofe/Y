@@ -146,7 +146,13 @@ def emit_x86_64_nasm(function: MachineFunction) -> str:
                     lines.append(f"    mov r11, {int(right.value)}")
                 else:
                     raise X64EmitError(f"unsupported right operand for {op}")
-                if op == "add":
+                if op in {"eq", "ne"} and left.type_name == "string" and right.type_name == "string":
+                    lines.append("    mov rdi, rax")
+                    lines.append("    mov rsi, r11")
+                    lines.append("    call y_string_equal")
+                    if op == "ne":
+                        lines.append("    xor eax, 1")
+                elif op == "add":
                     lines.append("    add rax, r11")
                 elif op == "sub":
                     lines.append("    sub rax, r11")
