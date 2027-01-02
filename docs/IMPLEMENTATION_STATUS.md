@@ -272,3 +272,15 @@ The allocated native integration suite also now exercises nested direct calls be
 The allocation-aware x86-64 emitter now invokes the existing machine spill-rewriting pass when the initial five-register allocation reports spills. It re-runs allocation on the rewritten machine IR, reserves an aligned stack-frame area below saved callee registers, and emits frame-relative spill loads/stores. A native integration test deliberately creates register pressure, assembles and links the emitted function, and checks its result at runtime. This is a first spill integration slice: if the rewritten function still exceeds the register budget, emission rejects it rather than silently miscompiling. Hosted CI is pending.
 
 Spill-slot layout now accepts a cumulative frame offset so repeated materialization rounds cannot overlap earlier slots. The allocated emitter reserves stack space for both spills it inserts and frame-relative spill operands materialized by an earlier pass. Native integration coverage exercises a pre-materialized spill through assembly, linking, and execution; a unit test verifies cumulative slots remain disjoint. Automatic spill rewriting is bounded to eight rounds and fails explicitly if register pressure remains unsatisfied (for example, a call requiring more simultaneously live arguments than the current five-register allocation can support). Hosted CI for these changes is pending.
+
+
+### Hosted verification update — 2027-01-02
+
+The allocation-aware native backend and spill-layout changes described above are now covered by successful GitHub Actions runs:
+
+- Run 53272521064 (commit `1a12302c`) passed.
+- Run 53272529063 (commit `a46420f4`) passed.
+
+These runs validate the repository's complete configured Python regression suite, NASM assembly/link/execute integration tests, and Hello Y example for their respective commits. In particular, the native suite exercises allocated arithmetic, signed floor division/remainder, nested direct calls, register-indirect memory access, and a pre-materialized spill. The cumulative spill-slot layout test also passed.
+
+Earlier runs in the same rapid commit sequence failed before these successful commits; the two successful runs above are the authoritative results for the later revisions. This does not establish general spill convergence, arbitrary call-argument support, a complete System V ABI, Windows native code generation, or full language self-hosting. The allocated emitter still has a bounded eight-round spill-rewrite loop and explicitly rejects unresolved register pressure.
