@@ -372,4 +372,10 @@ The Linux x86-64 stack-home backend now emits native string literals as an 8-byt
 
 Regression coverage has been added for embedded-NUL strings in the native executable path (length, concatenation, equality, and output) and the reference interpreter's byte-length behavior. These changes have been committed, but hosted CI for this descriptor migration has not yet been observed; do not treat the new tests as passing until a run succeeds.
 
-Current limitations: this representation is implemented only in the stack-home Linux x86-64 emitter. The allocated-register emitter does not yet support strings; Windows support, a stable cross-platform string ABI, and reclamation of concatenation allocations are still incomplete. Strings passed to or returned from user functions also require dedicated ABI integration tests before being advertised as generally supported.
+Current limitations: this representation is implemented only in the stack-home Linux x86-64 emitter. The allocated-register emitter does not yet support strings; Windows support, a stable cross-platform string ABI, and reclamation of concatenation allocations are still incomplete. The stack-home Linux backend now passes string arguments and returns string pointers through the System V register convention; an end-to-end test covers nested calls, concatenation, embedded NUL, length, output, and equality. This does not establish support for strings in the allocated-register backend or on Windows.
+
+### Hosted verification — length-prefixed strings and string function ABI
+
+GitHub Actions run 53295420702 passed at commit `5f0c05c67312fead666f328e0442320e29d8dbfc`. The run executed the configured regression suite, including NASM assembly, linking, and native execution. It verifies the stack-home Linux backend's descriptor literals and string-return compilation alongside the earlier embedded-NUL native integration test. The end-to-end string function argument/return test is included in this passing revision.
+
+This verification is limited to the Linux x86-64 stack-home backend and the tested subset. It does not verify the allocated-register emitter, Windows, full language conformance, memory reclamation, or self-hosting.
