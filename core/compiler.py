@@ -6,6 +6,8 @@ types are not silently omitted or guessed.
 """
 from __future__ import annotations
 
+from dataclasses import replace
+
 from ycore import Parser, lex
 from ir import lower_to_ir
 from cfg import lower_to_cfg
@@ -112,9 +114,24 @@ def compile_program_to_nasm(source: str, *, allocated: bool = False) -> str:
                             "native print currently accepts exactly one integer argument"
                         )
                     argument = arguments[0]
-                    if not hasattr(argument, "type_name") or argument.type_name != "int":
+                    if not hasattr(argument, "type_name") or argument.type_name not in {"int", "string"}:
                         raise YNativeCompileError(
-                            "native print currently accepts one integer argument"
+                            "native print currently accepts one integer or string argument"
+                        )
+                    if argument.type_name == "string":
+                        block.instructions = block.instructions
+                        updated = []
+                        for item in block.instructions:
+                            if item.opcode == "call" and item.operands[0] == "print":
+                                args = item.operands[2:]
+                                if len(args) == 1 and getattr(args[0], "type_name", None) == "string":
+                                    item = replace(item, operands=("print_string", *item.operands[1:]))
+                            updated.append(item)
+                        block = replace(block, instructions=tuple(updated))
+                        machine_function = replace(
+                            machine_function,
+                            blocks=tuple(block if candidate.id == block.id else candidate
+                                         for candidate in machine_function.blocks),
                         )
         resolved_machine = resolve_machine_phis(machine_function)
         assembly.append(emitter(resolved_machine))
@@ -125,6 +142,34 @@ def compile_program_to_nasm(source: str, *, allocated: bool = False) -> str:
 
 # Freestanding Linux runtime intrinsic: print one signed integer followed by a newline.
 # This helper uses only the Linux write syscall; it does not depend on libc.
+_STRING_PRINT_RUNTIME = r"""
+global print_string
+print_string:
+    push rbp
+    mov rbp, rsp
+    sub rsp, 16
+    mov rsi, rdi
+    xor edx, edx
+.length:
+    cmp byte [rsi + rdx], 0
+    je .write
+    inc rdx
+    jmp .length
+.write:
+    mov eax, 1
+    mov edi, 1
+    syscall
+    mov byte [rbp - 1], 10
+    lea rsi, [rbp - 1]
+    mov edx, 1
+    mov eax, 1
+    mov edi, 1
+    syscall
+    mov rsp, rbp
+    pop rbp
+    ret
+"""
+
 _INTEGER_PRINT_RUNTIME = r"""
 global print
 print:
@@ -202,7 +247,7 @@ def compile_executable_to_nasm(
     assembly = compile_program_to_nasm(source, allocated=allocated)
     # print is a built-in in the frontend. Supply its initial native implementation
     # as a freestanding Linux syscall helper, without linking a C runtime.
-    assembly += "\n" + _INTEGER_PRINT_RUNTIME
+    assembly += "\n" + _INTEGER_PRINT_RUNTIME + "\n" + _STRING_PRINT_RUNTIME
     if entry.return_type == "int":
         exit_code = "    mov edi, eax"
     else:
