@@ -292,6 +292,34 @@ _start:
 """
         self.assemble_link_and_run(quotient + remainder, wrapper)
 
+    def test_native_division_by_zero_exits_with_defined_status(self):
+        source = """
+        fn stack_divide(a: i32, b: i32) -> i32 { return a / b; }
+        fn allocated_divide(a: i32, b: i32) -> i32 { return a / b; }
+        """
+        wrapper = """
+global _start
+_start:
+    mov edi, 12
+    xor esi, esi
+    call stack_divide
+    mov eax, 60
+    xor edi, edi
+    syscall
+"""
+        stack_assembly = compile_function_to_nasm(source, "stack_divide")
+        self.assertIn("mov edi, 73", stack_assembly)
+        self.assemble_link_and_run(stack_assembly, wrapper, expected=73)
+
+        allocated_wrapper = wrapper.replace("stack_divide", "allocated_divide")
+        allocated_assembly = compile_function_to_allocated_nasm(
+            source, "allocated_divide"
+        )
+        self.assertIn("mov edi, 73", allocated_assembly)
+        self.assemble_link_and_run(
+            allocated_assembly, allocated_wrapper, expected=73
+        )
+
     def test_signed_division_and_remainder_execute(self):
         source = """
         fn quotient(a: i32, b: i32) -> i32 { return a / b; }
