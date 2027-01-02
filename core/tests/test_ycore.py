@@ -25,7 +25,7 @@ class CoreTests(unittest.TestCase):
     def test_strings(self):
         self.assertEqual(compile_and_run('print("Y" + " language");'), 'Y language')
     def test_string_len_returns_utf8_byte_count(self):
-        self.assertEqual(compile_and_run('print(len("Y")); print(len("é")); print(len("Aé"));'), '1223')
+        self.assertEqual(compile_and_run('print(len("Y")); print(len("é")); print(len("Aé"));'), '123')
 
     def test_string_len_rejects_non_string(self):
         with self.assertRaisesRegex(YError, "argument 1 of 'len'"):
