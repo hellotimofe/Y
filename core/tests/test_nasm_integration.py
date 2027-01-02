@@ -432,6 +432,30 @@ _start:
             assembly, "", expected=0, expected_stdout="Hello, Y!\n"
         )
 
+    def test_native_string_concatenation_reuses_and_grows_arenas(self):
+        source = """
+        fn append(value: str) -> str {
+            return value + "x";
+        }
+        fn main() -> i32 {
+            let value = "";
+            let i = 0;
+            while (i < 12000) {
+                value = append(value);
+                i = i + 1;
+            }
+            print(len(value));
+            return 0;
+        }
+        """
+        assembly = compile_executable_to_nasm(source)
+        self.assertIn("y_string_arena_next", assembly)
+        self.assertIn("y_string_arena_remaining", assembly)
+        self.assertIn("mov esi, 65536", assembly)
+        self.assemble_link_and_run(
+            assembly, "", expected=0, expected_stdout="12000\\n"
+        )
+
     def test_native_string_concatenation_executes(self):
         source = """
         fn main() -> i32 {
