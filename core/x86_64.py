@@ -170,7 +170,7 @@ def emit_x86_64_nasm(function: MachineFunction) -> str:
                     label = f".L{function.name}_floor_{block.id}_{len(lines)}"
                     lines += [
                         "    test r11, r11",
-                        "    jnz .L${function.name}_div_nonzero_{block.id}_{len(lines)}",
+                        f"    jnz .L{function.name}_div_nonzero_{block.id}_{len(lines)}",
                         "    mov eax, 60",
                         "    mov edi, 73",
                         "    syscall",
