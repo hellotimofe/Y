@@ -399,6 +399,9 @@ _start:
         """
         assembly = compile_executable_to_nasm(source)
         self.assertIn("mov eax, 1", assembly)  # Linux write syscall
+        self.assertIn("cmp rax, -4", assembly)  # retry EINTR
+        self.assertIn("jle .write_failed", assembly)  # reject zero/error writes
+        self.assertIn("sub r9, rax", assembly)  # continue after partial writes
         self.assertNotIn("extern printf", assembly)
         self.assemble_link_and_run(assembly, "", expected=0, expected_stdout="-2048\n")
 
