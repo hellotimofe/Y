@@ -183,23 +183,23 @@ y_string_concat:
     mov r14, rax
     add r14, 9
     jc .failed
-    mov [rbp - 16], r14
+    mov [rbp - 48], r14
 
     ; Reuse the current arena when it has enough free bytes.
     cmp qword [y_string_arena_remaining], r14
     jb .new_arena
     mov r14, [y_string_arena_next]
     mov rax, [y_string_arena_remaining]
-    sub rax, [rbp - 16]
+    sub rax, [rbp - 48]
     mov [y_string_arena_remaining], rax
-    mov rax, [rbp - 16]
+    mov rax, [rbp - 48]
     add [y_string_arena_next], rax
     jmp .copy
 
 .new_arena:
     ; Allocate at least 64 KiB, rounded to whole pages. Existing arenas
     ; remain mapped so previously returned string descriptors stay valid.
-    mov rsi, [rbp - 16]
+    mov rsi, [rbp - 48]
     cmp rsi, 65536
     jae .round_pages
     mov esi, 65536
@@ -207,7 +207,7 @@ y_string_concat:
     add rsi, 4095
     jc .failed
     and rsi, -4096
-    mov [rbp - 24], rsi
+    mov [rbp - 56], rsi
     xor edi, edi
     mov edx, 3
     mov r10d, 34
@@ -218,11 +218,11 @@ y_string_concat:
     test rax, rax
     js .failed
     mov r14, rax
-    mov rax, [rbp - 24]
-    sub rax, [rbp - 16]
+    mov rax, [rbp - 56]
+    sub rax, [rbp - 48]
     mov [y_string_arena_remaining], rax
     mov rax, r14
-    add rax, [rbp - 16]
+    add rax, [rbp - 48]
     mov [y_string_arena_next], rax
 
 .copy:
