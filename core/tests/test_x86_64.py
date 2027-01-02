@@ -99,7 +99,7 @@ class X86_64EmitterTests(unittest.TestCase):
                 MachineInstruction("call", ("callee", None, *values)),
             ), MachineTerminator("return")),
         ), 6)
-        with self.assertRaisesRegex(X64EmitError, "spill rewriting still exceeds"):
+        with self.assertRaisesRegex(X64EmitError, "did not converge"):
             emit_x86_64_nasm_allocated(fn)
 
     def test_rejects_string_immediate(self):
