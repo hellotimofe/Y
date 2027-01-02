@@ -51,6 +51,7 @@ class NASMAssemblyIntegrationTests(unittest.TestCase):
                 executed.returncode, expected,
                 msg=f"native Y program exited {executed.returncode}, expected {expected}\\nGenerated assembly:\\n{complete_assembly}",
             )
+            self.assertEqual(executed.stdout, expected_stdout)
 
     def test_generated_y_function_assembles_links_and_executes(self):
         source = """
