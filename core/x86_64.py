@@ -101,6 +101,23 @@ def emit_x86_64_nasm(function: MachineFunction) -> str:
                 expression += f" + {mem.displacement}"
         return f"[{expression}]"
 
+    def memory_address(mem):
+        if not isinstance(mem, MemoryOperand) or mem.size != 8:
+            raise X64EmitError("allocated memory operations require an 8-byte memory operand")
+        if mem.base is None and mem.index is None:
+            raise X64EmitError("allocated emitter requires a register-based memory address")
+        parts = []
+        if mem.base is not None:
+            parts.append(phys(mem.base))
+        if mem.index is not None:
+            parts.append(f"{phys(mem.index)}*{mem.scale}")
+        expression = " + ".join(parts)
+        if mem.displacement < 0:
+            expression += f" - {abs(mem.displacement)}"
+        elif mem.displacement > 0:
+            expression += f" + {mem.displacement}"
+        return f"[{expression}]"
+
     for block in function.blocks:
         lines.append(f".L{function.name}_{block.id}:")
         for ins in block.instructions:
@@ -229,10 +246,10 @@ def emit_x86_64_nasm(function: MachineFunction) -> str:
 
 
 def emit_x86_64_nasm_allocated(function: MachineFunction) -> str:
-    """Emit the supported scalar subset using ABI-preserved physical registers.
+    """Emit allocated scalar code and register-indirect 64-bit memory operations.
 
-    This first allocation-aware emitter rejects spills and memory operations;
-    the original stack-home emitter remains the general correctness fallback.
+    Spills and frame-relative memory operands remain unsupported in this path;
+    the stack-home emitter is still the general correctness fallback.
     """
     from machine_regalloc import allocate_machine_registers, map_allocation_to_sysv
 
@@ -270,8 +287,10 @@ def emit_x86_64_nasm_allocated(function: MachineFunction) -> str:
             source8 = {"rdi":"dil", "rsi":"sil", "rdx":"dl",
                        "rcx":"cl", "r8":"r8b", "r9":"r9b"}[ARG_REGISTERS[index]]
             lines.append(f"    movzx eax, {source8}")
+        elif param.type_name == "ptr":
+            lines.append(f"    mov rax, {ARG_REGISTERS[index]}")
         else:
-            raise X64EmitError("allocated emitter supports only integer/bool parameters")
+            raise X64EmitError("allocated emitter supports integer/bool/pointer parameters")
         lines.append(f"    mov {phys(param)}, rax")
 
     for block in function.blocks:
@@ -338,6 +357,20 @@ def emit_x86_64_nasm_allocated(function: MachineFunction) -> str:
                 else:
                     lines += [f"    test {target}, {target}", "    sete al",
                               "    movzx eax, al", f"    mov {target}, rax"]
+            elif op == "load":
+                dst, mem = args
+                lines.append(f"    mov rax, {memory_address(mem)}")
+                lines.append(f"    mov {phys(dst)}, rax")
+            elif op == "store":
+                mem, value = args
+                address = memory_address(mem)
+                if isinstance(value, VirtualRegister):
+                    lines.append(f"    mov rax, {phys(value)}")
+                elif isinstance(value, Immediate) and value.type_name in {"int", "bool"}:
+                    lines.append(f"    mov rax, {int(value.value)}")
+                else:
+                    raise X64EmitError("allocated store supports integer/bool values")
+                lines.append(f"    mov {address}, rax")
             elif op == "call":
                 callee, destination, *arguments = args
                 if not isinstance(callee, str):
