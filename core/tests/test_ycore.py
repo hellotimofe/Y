@@ -24,6 +24,17 @@ class CoreTests(unittest.TestCase):
         self.assertEqual(compile_and_run('let missing = true; print(false && missing); print(true || missing);'), 'falsetrue')
     def test_strings(self):
         self.assertEqual(compile_and_run('print("Y" + " language");'), 'Y language')
+    def test_string_len_returns_utf8_byte_count(self):
+        self.assertEqual(compile_and_run('print(len("Y")); print(len("é")); print(len("Aé"));'), '1223')
+
+    def test_string_len_rejects_non_string(self):
+        with self.assertRaisesRegex(YError, "argument 1 of 'len'"):
+            compile_and_run('len(42);')
+
+    def test_string_len_rejects_wrong_arity(self):
+        with self.assertRaisesRegex(YError, "len expects 1 arguments"):
+            compile_and_run('len("a", "b");')
+
     def test_comments(self):
         self.assertEqual(compile_and_run('// hi\nprint(1); /* ok */'), '1')
     def test_division_by_zero(self):
