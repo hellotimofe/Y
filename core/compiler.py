@@ -148,11 +148,11 @@ def compile_executable_to_nasm(
     else:
         exit_code = "    xor edi, edi"
     startup = (
-        "\\nbits 64\\ndefault rel\\nglobal _start\\n"
-        "_start:\\n"
-        f"    call {entry_point}\\n"
-        f"{exit_code}\\n"
-        "    mov eax, 60\\n"
-        "    syscall\\n"
+        "\nbits 64\ndefault rel\nglobal _start\n"
+        "_start:\n"
+        f"    call {entry_point}\n"
+        f"{exit_code}\n"
+        "    mov eax, 60\n"
+        "    syscall\n"
     )
     return assembly + startup
