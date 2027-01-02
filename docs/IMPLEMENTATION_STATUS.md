@@ -332,3 +332,11 @@ Corrected the reference type checker so a bare `return;` has type `void`, rather
 Added a native `print` runtime helper for Linux x86-64 executables. It formats one signed integer into decimal text and writes it, followed by a newline, using the Linux `write` syscall. It does not invoke GCC, libc, or `printf`. The first end-to-end integration test compiles and executes `print(-2048)` and checks stdout exactly. The native compiler explicitly rejects unsupported argument counts and non-integer arguments rather than silently ignoring them. This is intentionally narrow: strings, booleans, multiple values, formatting, buffered I/O, and Windows output are not implemented.
 
 GitHub Actions run 53275300090 passed at commit `0bdf23ba79594bc6cb6b1678991e3d0b1212db92`, including the full regression suite and the real NASM assemble/link/execute test. The follow-up validation that rejects multi-argument native print calls is committed separately and awaits its own hosted CI result.
+
+### Freestanding Linux string-literal output
+
+Added native emission for string constants in the stack-home x86-64 backend. Each literal is encoded as UTF-8 bytes in a read-only data section, and the generated code loads its address into the string value's stack home. Native `print("...")` calls are routed to a freestanding `print_string` helper, which scans the NUL-terminated literal and writes it plus a newline using Linux `write` syscalls. This path does not use GCC, libc, or `printf`.
+
+An end-to-end NASM/link/execute regression test checks exact stdout for `print("Hello, Y!")`. GitHub Actions run 53275997372 passed at commit `2f26ffb103c604434ae0fa8770a869cb93ae367e`.
+
+This is deliberately limited to string literals and simple copies through the stack-home backend. General string concatenation, interpolation, mutable strings, string parameters/returns, allocation, embedded-NUL-safe length tracking, and Windows output are not implemented. The allocated-register backend does not yet support string values.
