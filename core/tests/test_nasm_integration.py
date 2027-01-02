@@ -400,7 +400,7 @@ _start:
 
     def test_linux_executable_void_entry_point_exits_successfully(self):
         source = """
-        fn main() -> void { return; }
+        fn main() -> void {}
         """
         assembly = compile_executable_to_nasm(source)
         self.assemble_link_and_run(assembly, "", expected=0)
