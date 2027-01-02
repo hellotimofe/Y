@@ -545,6 +545,24 @@ _start:
             expected_stdout="string comparisons passed\n"
         )
 
+    def test_native_strings_preserve_embedded_nul_bytes(self):
+        source = """
+        fn main() -> i32 {
+            let value = "A\\0B";
+            print(len(value));
+            print(len(value + "é"));
+            print(value);
+            if (value == "A\\0B") {
+                return 0;
+            }
+            return 1;
+        }
+        """
+        assembly = compile_executable_to_nasm(source)
+        self.assemble_link_and_run(
+            assembly, "", expected=0, expected_stdout="3\\n5\\nA\\0B\\n"
+        )
+
     def test_native_string_length_returns_utf8_byte_count(self):
         source = """
         fn main() -> i32 {
