@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
-from compiler import compile_function_to_nasm, compile_function_to_allocated_nasm
+from compiler import (\n    compile_function_to_nasm, compile_function_to_allocated_nasm,\n    compile_program_to_nasm,\n)
 from machine_ir import (
     Immediate, MachineBlock, MachineFunction, MachineInstruction,
     MachineTerminator, MemoryOperand, VirtualRegister,
@@ -358,6 +358,33 @@ _start:
 """
         self.assemble_link_and_run(quotient + remainder, wrapper)
 
+
+    def test_whole_program_compiles_and_links_cross_function_calls(self):
+        source = """
+        fn twice(value: i32) -> i32 {
+            return value * 2;
+        }
+        fn calculate(value: i32) -> i32 {
+            return twice(value) + 2;
+        }
+        """
+        assembly = compile_program_to_nasm(source)
+        wrapper = """
+global _start
+_start:
+    mov edi, 20
+    call calculate
+    cmp eax, 42
+    jne .failure
+    mov eax, 60
+    xor edi, edi
+    syscall
+.failure:
+    mov eax, 60
+    mov edi, 72
+    syscall
+"""
+        self.assemble_link_and_run(assembly, wrapper)
 
     def test_allocated_stack_passed_function_parameter_executes(self):
         source = """
