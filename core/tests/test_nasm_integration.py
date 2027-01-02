@@ -565,7 +565,7 @@ _start:
         """
         assembly = compile_executable_to_nasm(source)
         self.assemble_link_and_run(
-            assembly, "", expected=0, expected_stdout="10\\nprefix:A\\0B\\n"
+            assembly, "", expected=0, expected_stdout="10\nprefix:A\0B\n"
         )
 
     def test_native_strings_preserve_embedded_nul_bytes(self):
