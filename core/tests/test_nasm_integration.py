@@ -402,6 +402,16 @@ _start:
         self.assertNotIn("extern printf", assembly)
         self.assemble_link_and_run(assembly, "", expected=0, expected_stdout="-2048\n")
 
+    def test_native_print_rejects_multiple_arguments(self):
+        source = """
+        fn main() -> i32 {
+            print(10, 20);
+            return 0;
+        }
+        """
+        with self.assertRaisesRegex(YNativeCompileError, "exactly one integer argument"):
+            compile_executable_to_nasm(source)
+
     def test_linux_executable_entry_point_returns_y_main_status(self):
         source = """
         fn twice(value: i32) -> i32 { return value * 2; }
