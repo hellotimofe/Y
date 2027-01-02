@@ -119,7 +119,6 @@ def compile_program_to_nasm(source: str, *, allocated: bool = False) -> str:
                             "native print currently accepts one integer or string argument"
                         )
                     if argument.type_name == "string":
-                        block.instructions = block.instructions
                         updated = []
                         for item in block.instructions:
                             if item.opcode == "call" and item.operands[0] == "print":
