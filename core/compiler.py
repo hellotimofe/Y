@@ -106,6 +106,19 @@ def compile_program_to_nasm(source: str, *, allocated: bool = False) -> str:
         optimized_ssa = optimize_pipeline(ssa_function, cfg_function)
         machine_function = lower_ssa_to_machine(cfg_function, optimized_ssa)
         for block in machine_function.blocks:
+            updated_instructions = []
+            for instruction in block.instructions:
+                if instruction.opcode == "call" and instruction.operands[0] == "len":
+                    if len(instruction.operands) != 3 or getattr(instruction.operands[2], "type_name", None) != "string":
+                        raise YNativeCompileError("native len currently accepts exactly one string argument")
+                    instruction = replace(instruction, operands=("y_string_length", *instruction.operands[1:]))
+                updated_instructions.append(instruction)
+            block = replace(block, instructions=tuple(updated_instructions))
+            machine_function = replace(
+                machine_function,
+                blocks=tuple(block if candidate.id == block.id else candidate
+                             for candidate in machine_function.blocks),
+            )
             for instruction in block.instructions:
                 if instruction.opcode == "call" and instruction.operands[0] == "print":
                     arguments = instruction.operands[2:]
@@ -207,7 +220,7 @@ y_string_concat:
 """
 
  
-_STRING_EQUAL_RUNTIME = r"""
+_STRING_LENGTH_RUNTIME = r"""\nglobal y_string_length\ny_string_length:\n    xor eax, eax\n.scan:\n    cmp byte [rdi + rax], 0\n    je .done\n    inc rax\n    jmp .scan\n.done:\n    ret\n"""\n\n_STRING_EQUAL_RUNTIME = r"""
 global y_string_equal
 y_string_equal:
     xor eax, eax
