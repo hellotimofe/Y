@@ -284,3 +284,9 @@ The allocation-aware native backend and spill-layout changes described above are
 These runs validate the repository's complete configured Python regression suite, NASM assembly/link/execute integration tests, and Hello Y example for their respective commits. In particular, the native suite exercises allocated arithmetic, signed floor division/remainder, nested direct calls, register-indirect memory access, and a pre-materialized spill. The cumulative spill-slot layout test also passed.
 
 Earlier runs in the same rapid commit sequence failed before these successful commits; the two successful runs above are the authoritative results for the later revisions. This does not establish general spill convergence, arbitrary call-argument support, a complete System V ABI, Windows native code generation, or full language self-hosting. The allocated emitter still has a bounded eight-round spill-rewrite loop and explicitly rejects unresolved register pressure.
+
+## Whole-program native compilation milestone
+
+Added `compile_program_to_nasm(source, allocated=False)` to compile every function in one Y source unit through the existing frontend, CFG, SSA, optimizer, machine lowering, phi resolution, and NASM emission stages. This lets functions in the same source unit call one another without separately compiling and concatenating each function. The optional allocated path selects the allocation-aware emitter.
+
+The integration suite now includes a native executable test where one compiled Y function calls another and the linked program returns the expected result. This is still a function-only translation unit: it does not yet provide a complete executable entry point, module/import system, runtime/standard library, or full-language coverage. CI must pass before this milestone is considered verified.
