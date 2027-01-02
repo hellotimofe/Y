@@ -6,7 +6,7 @@ import tempfile
 import unittest
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
-from compiler import compile_function_to_nasm
+from compiler import compile_function_to_nasm, compile_function_to_allocated_nasm
 
 
 @unittest.skipUnless(shutil.which("nasm") and shutil.which("ld"), "NASM and GNU ld are required")
@@ -100,6 +100,34 @@ _start:
 .failure:
     mov eax, 60
     mov edi, 2
+    syscall
+"""
+        self.assemble_link_and_run(assembly, wrapper)
+
+
+    def test_allocated_y_function_assembles_links_and_executes(self):
+        source = """
+        fn allocated_calculate(a: i32, b: i32) -> i32 {
+            let product = a * 3;
+            let result = product + b;
+            return result;
+        }
+        """
+        assembly = compile_function_to_allocated_nasm(source, "allocated_calculate")
+        wrapper = """
+global _start
+_start:
+    mov edi, 7
+    mov esi, 4
+    call allocated_calculate
+    cmp eax, 25
+    jne .failure
+    mov eax, 60
+    xor edi, edi
+    syscall
+.failure:
+    mov eax, 60
+    mov edi, 41
     syscall
 """
         self.assemble_link_and_run(assembly, wrapper)
