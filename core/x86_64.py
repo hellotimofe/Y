@@ -51,8 +51,9 @@ def emit_x86_64_nasm(function: MachineFunction) -> str:
     if frame_size:
         lines.append(f"    sub rsp, {frame_size}")
 
+    string_data = []
     def slot(reg):
-        if reg.type_name not in {"int", "bool", "ptr"}:
+        if reg.type_name not in {"int", "bool", "ptr", "string"}:
             raise X64EmitError(f"unsupported register type '{reg.type_name}'")
         return f"[rbp - {(reg.id + 1) * 8}]"
 
@@ -107,11 +108,20 @@ def emit_x86_64_nasm(function: MachineFunction) -> str:
             op, args = ins.opcode, ins.operands
             if op == "const":
                 dst, value = args
-                if not isinstance(value, Immediate) or value.type_name not in {"int", "bool"}:
-                    raise X64EmitError("only integer and boolean immediates are supported")
-                load_value = int(value.value)
-                lines.append(f"    mov rax, {load_value}")
-                store(dst)
+                if not isinstance(value, Immediate):
+                    raise X64EmitError("constant instruction requires an immediate")
+                if value.type_name in {"int", "bool"}:
+                    lines.append(f"    mov rax, {int(value.value)}")
+                    store(dst)
+                elif value.type_name == "string":
+                    label = f".L{function.name}_str_{dst.id}"
+                    encoded = value.value.encode("utf-8")
+                    byte_values = ", ".join(str(byte) for byte in encoded + bytes([0]))
+                    string_data.append(f"{label}: db {byte_values}")
+                    lines.append(f"    lea rax, [rel {label}]")
+                    store(dst)
+                else:
+                    raise X64EmitError("unsupported constant type")
             elif op in {"copy", "move"}:
                 dst, src = args
                 if not isinstance(src, VirtualRegister):
@@ -224,6 +234,8 @@ def emit_x86_64_nasm(function: MachineFunction) -> str:
         else:
             raise X64EmitError(f"unsupported terminator '{term.opcode}'")
 
+    if string_data:
+        lines += ["section .rodata", *string_data, "section .text"]
     return "\n".join(lines) + "\n"
 
 
