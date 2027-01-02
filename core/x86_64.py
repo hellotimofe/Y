@@ -169,6 +169,23 @@ def emit_x86_64_nasm(function: MachineFunction) -> str:
                     # Correct the quotient and remainder when signs differ.
                     label = f".L{function.name}_floor_{block.id}_{len(lines)}"
                     lines += [
+                        "    test r11, r11",
+                        "    jnz .L${function.name}_div_nonzero_{block.id}_{len(lines)}",
+                        "    mov eax, 60",
+                        "    mov edi, 73",
+                        "    syscall",
+                        "    ud2",
+                        f".L{function.name}_div_nonzero_{block.id}_{len(lines)}:",
+                        "    mov r10, -9223372036854775808",
+                        "    cmp rax, r10",
+                        f"    jne .L{function.name}_div_safe_{block.id}_{len(lines)}",
+                        "    cmp r11, -1",
+                        f"    jne .L{function.name}_div_safe_{block.id}_{len(lines)}",
+                        "    mov eax, 60",
+                        "    mov edi, 72",
+                        "    syscall",
+                        "    ud2",
+                        f".L{function.name}_div_safe_{block.id}_{len(lines)}:",
                         "    cqo",
                         "    idiv r11",
                         "    test rdx, rdx",
@@ -426,6 +443,17 @@ def emit_x86_64_nasm_allocated(function: MachineFunction) -> str:
                     lines.append(f"    mov r11, {rhs}")
                     label = f".L{function.name}_allocated_floor_{block.id}_{len(lines)}"
                     lines += [
+                        "    test r11, r11",
+                        f"    jnz .L{function.name}_allocated_div_nonzero_{block.id}_{len(lines)}",
+                        "    mov eax, 60", "    mov edi, 73", "    syscall", "    ud2",
+                        f".L{function.name}_allocated_div_nonzero_{block.id}_{len(lines)}:",
+                        "    mov r10, -9223372036854775808",
+                        "    cmp rax, r10",
+                        f"    jne .L{function.name}_allocated_div_safe_{block.id}_{len(lines)}",
+                        "    cmp r11, -1",
+                        f"    jne .L{function.name}_allocated_div_safe_{block.id}_{len(lines)}",
+                        "    mov eax, 60", "    mov edi, 72", "    syscall", "    ud2",
+                        f".L{function.name}_allocated_div_safe_{block.id}_{len(lines)}:",
                         "    cqo", "    idiv r11", "    test rdx, rdx",
                         f"    jz {label}_done", f"    js {label}_negative_remainder",
                         "    test r11, r11", f"    jns {label}_done",
