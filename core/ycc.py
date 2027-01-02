@@ -19,6 +19,7 @@ def build(source_path: pathlib.Path, output_path: pathlib.Path, *,
     assembly = compile_executable_to_nasm(
         source, entry_point=entry_point, allocated=allocated
     )
+    output_path.parent.mkdir(parents=True, exist_ok=True)
     if assembly_only:
         output_path.write_text(assembly, encoding="utf-8")
         return
