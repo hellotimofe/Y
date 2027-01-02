@@ -12,7 +12,7 @@ from compiler import compile_function_to_nasm
 @unittest.skipUnless(shutil.which("nasm") and shutil.which("ld"), "NASM and GNU ld are required")
 class NASMAssemblyIntegrationTests(unittest.TestCase):
     def assemble_link_and_run(self, assembly, wrapper, expected=0):
-        complete_assembly = assembly + "\\n" + wrapper
+        complete_assembly = assembly + "\n" + wrapper
         with tempfile.TemporaryDirectory() as directory:
             asm_path = pathlib.Path(directory) / "program.asm"
             obj_path = pathlib.Path(directory) / "program.o"
