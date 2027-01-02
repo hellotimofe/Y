@@ -171,3 +171,36 @@ def allocate_machine_registers(
         {reg: frozenset(neighbours) for reg, neighbours in graph.items()},
         register_count,
     )
+
+
+# These are all callee-saved under System V AMD64. Using only this set means
+# allocated values survive calls; the eventual emitter must save/restore each
+# register listed in used_callee_saved.
+SYSV_CALLEE_SAVED_ALLOCATABLE = ("rbx", "r12", "r13", "r14", "r15")
+
+
+@dataclass(frozen=True)
+class SysVRegisterPlan:
+    physical_registers: dict[VirtualRegister, str]
+    used_callee_saved: tuple[str, ...]
+
+
+def map_allocation_to_sysv(
+    allocation: MachineRegisterAllocation,
+) -> SysVRegisterPlan:
+    """Map abstract colours to call-preserved System V registers.
+
+    This is an ABI mapping plan, not emitted prologue/epilogue code. It is
+    intentionally limited to five colours until register-save emission exists.
+    """
+    if allocation.register_count > len(SYSV_CALLEE_SAVED_ALLOCATABLE):
+        raise ValueError("System V safe allocation supports at most five registers")
+    mapping = {
+        value: SYSV_CALLEE_SAVED_ALLOCATABLE[colour]
+        for value, colour in allocation.registers.items()
+    }
+    used = tuple(
+        register for register in SYSV_CALLEE_SAVED_ALLOCATABLE
+        if register in mapping.values()
+    )
+    return SysVRegisterPlan(mapping, used)
