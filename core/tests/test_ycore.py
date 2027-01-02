@@ -105,6 +105,18 @@ class CoreTests(unittest.TestCase):
         with self.assertRaisesRegex(YError, 'initializer'):
             compile_and_run('let answer: i32 = "forty-two";')
 
+    def test_explicit_void_function_accepts_bare_return(self):
+        self.assertEqual(
+            compile_and_run('fn stop() -> void { return; } stop(); print("ok");'),
+            'ok',
+        )
+
+    def test_unannotated_bare_return_infers_void(self):
+        self.assertEqual(
+            compile_and_run('fn stop() { return; } stop(); print("ok");'),
+            'ok',
+        )
+
     def test_typed_function_signature(self):
         self.assertEqual(compile_and_run('fn add(a: i32, b: i32) -> i32 { return a + b; } print(add(4, 5));'), '9')
 
